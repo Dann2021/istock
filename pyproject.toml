@@ -1,0 +1,18 @@
+[project]
+name = "istock"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi[standard]>=0.165.0",
+    "sqlmodel>=0.0.50",
+    "psycopg[binary]>=3.3.9",
+    "pydantic-settings>=2.16.3",
+    "PyJWT>=2.15.1",
+    "python-multipart>=0.0.34",
+    "redis>=8.2.0",
+    "sentry-sdk>=3.0.2",
+    "requests>=2.34.2",
+]
+
+[tool.fastapi]
+entrypoint = "backend.main:app"
