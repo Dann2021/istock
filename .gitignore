@@ -11,3 +11,8 @@ data/
 __pycache__/
 *.pyc
 .pytest_cache/
+dev-dist/
+database.db
+database.db-shm
+database.db-wal
+dump.rdb
