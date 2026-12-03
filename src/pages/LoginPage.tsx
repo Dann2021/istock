@@ -141,11 +141,22 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <div className="border-t border-slate-200 dark:border-slate-800 pt-5 space-y-3">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            {/*<p className="text-xs font-medium text-slate-500 dark:text-slate-400">
               Comptes de démonstration (boutique exemple · mot de passe :
               Demo@2026!)
+            </p>*/}
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Pour obtenir une licence, contactez-nous par WhatsApp au{" "}
+              <a
+                href="https://wa.me/24177181090?text=Bonjour%20!%20Je%20souhaite%20obtenir%20une%20licence%20iStock."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#4f6bff] hover:underline"
+              >
+                +241 77 18 10 90
+              </a>
             </p>
-            <div className="grid sm:grid-cols-3 gap-2.5">
+            {/*<div className="grid sm:grid-cols-3 gap-2.5">
               {DEMO_ACCOUNTS.map((acc) => (
                 <button
                   key={acc.email}
@@ -161,7 +172,7 @@ export const LoginPage: React.FC = () => {
                   </div>
                 </button>
               ))}
-            </div>
+            </div>*/}
           </div>
         </section>
 

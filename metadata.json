@@ -1,8 +1,6 @@
 {
-  "name": "Valmont Gestion",
+  "name": "iStock",
   "description": "Plateforme complète de gestion d'entreprise : facturation, clients, projets, stocks, équipe et trésorerie.",
   "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

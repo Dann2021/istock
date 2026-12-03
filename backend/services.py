@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from sqlalchemy import func
+from sqlalchemy import func, literal_column
 from sqlmodel import Session, select
 
 from backend.cache import CacheManager
@@ -70,9 +70,19 @@ SECTEURS_CATEGORIES: dict[str, tuple[str, ...]] = {
     "mode": ("Vêtements", "Chaussures", "Accessoires", "Nouveautés"),
     "cosmetique": ("Soins visage & corps", "Parfums", "Capillaire", "Maquillage"),
     "electronique": ("Téléphones", "Ordinateurs", "Accessoires", "Pièces détachées"),
-    "quincaillerie": ("Outillage", "Électricité & Plomberie", "Peinture & Finitions", "Matériaux"),
+    "quincaillerie": (
+        "Outillage",
+        "Électricité & Plomberie",
+        "Peinture & Finitions",
+        "Matériaux",
+    ),
     "pharmacie": ("Médicaments", "Parapharmacie", "Hygiène & Bébé", "Matériel médical"),
-    "librairie": ("Fournitures scolaires", "Bureautique", "Livres & Presse", "Impression"),
+    "librairie": (
+        "Fournitures scolaires",
+        "Bureautique",
+        "Livres & Presse",
+        "Impression",
+    ),
 }
 
 
@@ -138,6 +148,7 @@ def enregistrer_journal(
 # JWT Access Token & Refresh Token (avec rotation & révocation Redis/DB)
 # ---------------------------------------------------------------------------
 
+
 def emettre_paire_tokens_magasin(
     session: Session,
     cache: CacheManager | None,
@@ -154,7 +165,9 @@ def emettre_paire_tokens_magasin(
         "role": role,
         "scope": "magasin",
     }
-    access_token = create_access_token(access_claims, expires_in=JWT_ACCESS_EXPIRATION_SECONDS)
+    access_token = create_access_token(
+        access_claims, expires_in=JWT_ACCESS_EXPIRATION_SECONDS
+    )
     refresh_token, jti, exp = create_refresh_token(
         {
             "sub": str(user_id),
@@ -243,15 +256,23 @@ def rafraichir_session_magasin(
 ) -> dict[str, Any]:
     claims = decode_jwt(refresh_token, expected_type="refresh")
     if not claims or claims.get("scope") != "magasin":
-        raise BusinessError("Refresh token invalide ou expiré.", status=401, code="REFRESH_INVALIDE")
+        raise BusinessError(
+            "Refresh token invalide ou expiré.", status=401, code="REFRESH_INVALIDE"
+        )
 
     jti = str(claims.get("jti") or "")
     if not jti or (cache and cache.is_refresh_revoked(jti)):
-        raise BusinessError("Refresh token révoqué.", status=401, code="REFRESH_REVOQUE")
+        raise BusinessError(
+            "Refresh token révoqué.", status=401, code="REFRESH_REVOQUE"
+        )
 
-    rec = session.exec(select(RefreshTokenRecord).where(RefreshTokenRecord.jti == jti)).first()
+    rec = session.exec(
+        select(RefreshTokenRecord).where(RefreshTokenRecord.jti == jti)
+    ).first()
     if rec is None or rec.revoked:
-        raise BusinessError("Refresh token révoqué ou déjà utilisé.", status=401, code="REFRESH_REVOQUE")
+        raise BusinessError(
+            "Refresh token révoqué ou déjà utilisé.", status=401, code="REFRESH_REVOQUE"
+        )
     if rec.expires_at < int(time.time()):
         raise BusinessError("Refresh token expiré.", status=401, code="REFRESH_EXPIRE")
 
@@ -266,7 +287,9 @@ def rafraichir_session_magasin(
         raise BusinessError("Compte introuvable.", status=401, code="COMPTE_INACTIF")
     user, emp = pair
     if not user.actif:
-        raise BusinessError("Compte employé désactivé.", status=403, code="COMPTE_INACTIF")
+        raise BusinessError(
+            "Compte employé désactivé.", status=403, code="COMPTE_INACTIF"
+        )
 
     new_tokens = emettre_paire_tokens_magasin(
         session,
@@ -310,16 +333,30 @@ def rafraichir_session_editeur(
     refresh_token: str,
 ) -> dict[str, Any]:
     claims = decode_jwt(refresh_token, expected_type="refresh")
-    if not claims or claims.get("scope") != "editeur" or claims.get("role") != "editeur":
-        raise BusinessError("Refresh token éditeur invalide.", status=401, code="REFRESH_INVALIDE")
+    if (
+        not claims
+        or claims.get("scope") != "editeur"
+        or claims.get("role") != "editeur"
+    ):
+        raise BusinessError(
+            "Refresh token éditeur invalide.", status=401, code="REFRESH_INVALIDE"
+        )
 
     jti = str(claims.get("jti") or "")
     if not jti or (cache and cache.is_refresh_revoked(jti)):
-        raise BusinessError("Refresh token éditeur révoqué.", status=401, code="REFRESH_REVOQUE")
+        raise BusinessError(
+            "Refresh token éditeur révoqué.", status=401, code="REFRESH_REVOQUE"
+        )
 
-    rec = session.exec(select(RefreshTokenRecord).where(RefreshTokenRecord.jti == jti)).first()
+    rec = session.exec(
+        select(RefreshTokenRecord).where(RefreshTokenRecord.jti == jti)
+    ).first()
     if rec is None or rec.revoked or rec.expires_at < int(time.time()):
-        raise BusinessError("Refresh token éditeur expiré ou révoqué.", status=401, code="REFRESH_REVOQUE")
+        raise BusinessError(
+            "Refresh token éditeur expiré ou révoqué.",
+            status=401,
+            code="REFRESH_REVOQUE",
+        )
 
     new_tokens = emettre_paire_tokens_editeur(session, cache)
     new_claims = decode_jwt(new_tokens["refresh_token"], expected_type="refresh") or {}
@@ -328,7 +365,11 @@ def rafraichir_session_editeur(
     session.add(rec)
     session.commit()
     if cache:
-        cache.revoke_refresh_jti(jti, ttl=max(60, rec.expires_at - int(time.time())), replaced_by=rec.replaced_by)
+        cache.revoke_refresh_jti(
+            jti,
+            ttl=max(60, rec.expires_at - int(time.time())),
+            replaced_by=rec.replaced_by,
+        )
 
     return {**new_tokens, "role": "editeur"}
 
@@ -349,7 +390,9 @@ def revoquer_tokens_deconnexion(
         r_claims = decode_jwt(refresh_token, expected_type="refresh")
         if r_claims and r_claims.get("jti"):
             jti = str(r_claims["jti"])
-            rec = session.exec(select(RefreshTokenRecord).where(RefreshTokenRecord.jti == jti)).first()
+            rec = session.exec(
+                select(RefreshTokenRecord).where(RefreshTokenRecord.jti == jti)
+            ).first()
             if rec:
                 rec.revoked = 1
                 session.add(rec)
@@ -382,6 +425,7 @@ def revoquer_tous_tokens_magasin(
 # ---------------------------------------------------------------------------
 # Licences & Onboarding
 # ---------------------------------------------------------------------------
+
 
 def evaluer_licence(
     session: Session,
@@ -455,7 +499,9 @@ def evaluer_licence(
                     "statut": "bientot_expiree" if bientot else "valide",
                     "lecture_seule": False,
                     "alerte_expiration": bientot,
-                    "jours_restants": max(1, jours_restants + (1 if delta_seconds % 86400 > 0 else 0)),
+                    "jours_restants": max(
+                        1, jours_restants + (1 if delta_seconds % 86400 > 0 else 0)
+                    ),
                     "message": (
                         f"Attention : votre licence expire dans {max(1, jours_restants)} jour(s)."
                         if bientot
@@ -473,11 +519,19 @@ def verifier_cle_disponible(session: Session, cle: str) -> Licence:
     normalized = cle.strip().upper()
     lic = session.exec(select(Licence).where(Licence.cle == normalized)).first()
     if lic is None:
-        raise BusinessError("Clé d'activation introuvable.", status=404, code="CLE_INVALIDE")
+        raise BusinessError(
+            "Clé d'activation introuvable.", status=404, code="CLE_INVALIDE"
+        )
     if not lic.active:
-        raise BusinessError("Cette clé a été révoquée.", status=400, code="CLE_REVOQUEE")
+        raise BusinessError(
+            "Cette clé a été révoquée.", status=400, code="CLE_REVOQUEE"
+        )
     if lic.magasin_id is not None:
-        raise BusinessError("Cette clé a déjà été utilisée par un magasin.", status=409, code="CLE_DEJA_UTILISEE")
+        raise BusinessError(
+            "Cette clé a déjà été utilisée par un magasin.",
+            status=409,
+            code="CLE_DEJA_UTILISEE",
+        )
     return lic
 
 
@@ -494,7 +548,9 @@ def onboarding_avec_licence(
     try:
         lic = verifier_cle_disponible(session, cle)
         if session.exec(select(User).where(User.email == email)).first():
-            raise BusinessError("Un compte existe déjà avec cette adresse e-mail.", status=409)
+            raise BusinessError(
+                "Un compte existe déjà avec cette adresse e-mail.", status=409
+            )
 
         user = User(
             nom=str(data["nom"]).strip(),
@@ -506,7 +562,10 @@ def onboarding_avec_licence(
         session.add(user)
         session.flush()
 
-        devise = str(data.get("devise") or DEVISE_DEFAUT).strip().upper()[:6] or DEVISE_DEFAUT
+        devise = (
+            str(data.get("devise") or DEVISE_DEFAUT).strip().upper()[:6]
+            or DEVISE_DEFAUT
+        )
         mag = Magasin(
             nom=str(data["magasin_nom"]).strip(),
             adresse=str(data.get("magasin_adresse") or "").strip(),
@@ -550,7 +609,11 @@ def onboarding_avec_licence(
             action="creation",
             entite="magasin",
             entite_id=mag_id,
-            nouvelles_valeurs={"magasin": mag.nom, "cle": cle, "type_licence": lic.type},
+            nouvelles_valeurs={
+                "magasin": mag.nom,
+                "cle": cle,
+                "type_licence": lic.type,
+            },
         )
         session.commit()
     except Exception:
@@ -600,7 +663,11 @@ def renouveler_licence(
             action="modification",
             entite="licence",
             entite_id=lic.id,
-            nouvelles_valeurs={"cle": normalized, "type": lic.type, "date_expiration": date_exp},
+            nouvelles_valeurs={
+                "cle": normalized,
+                "type": lic.type,
+                "date_expiration": date_exp,
+            },
         )
         session.commit()
     except Exception:
@@ -616,6 +683,7 @@ def renouveler_licence(
 # ---------------------------------------------------------------------------
 # Employés, Articles, Stock, Ventes, Achats, Dépenses
 # ---------------------------------------------------------------------------
+
 
 def creer_employe(
     session: Session,
@@ -697,12 +765,22 @@ def creer_article(
 ) -> dict[str, Any]:
     valider_article(data)
     ref = str(data["reference"]).strip().upper()
-    if session.exec(select(Article).where(Article.reference == ref, Article.magasin_id == magasin_id)).first():
-        raise BusinessError("Cette référence article existe déjà dans ce magasin.", status=409)
+    if session.exec(
+        select(Article).where(
+            Article.reference == ref, Article.magasin_id == magasin_id
+        )
+    ).first():
+        raise BusinessError(
+            "Cette référence article existe déjà dans ce magasin.", status=409
+        )
 
     cat_id = int(data["categorie_id"]) if data.get("categorie_id") else None
     if cat_id is not None:
-        cat = session.exec(select(Categorie).where(Categorie.id == cat_id, Categorie.magasin_id == magasin_id)).first()
+        cat = session.exec(
+            select(Categorie).where(
+                Categorie.id == cat_id, Categorie.magasin_id == magasin_id
+            )
+        ).first()
         if cat is None:
             raise BusinessError("Catégorie introuvable dans ce magasin.", status=404)
 
@@ -771,7 +849,11 @@ def modifier_article(
     cache: CacheManager | None = None,
 ) -> dict[str, Any]:
     valider_article(data)
-    art = session.exec(select(Article).where(Article.id == article_id, Article.magasin_id == magasin_id)).first()
+    art = session.exec(
+        select(Article).where(
+            Article.id == article_id, Article.magasin_id == magasin_id
+        )
+    ).first()
     if art is None:
         raise BusinessError("Article introuvable.", status=404)
 
@@ -858,13 +940,18 @@ def supprimer_article(
     article_id: int,
     cache: CacheManager | None = None,
 ) -> None:
-    art = session.exec(select(Article).where(Article.id == article_id, Article.magasin_id == magasin_id)).first()
+    art = session.exec(
+        select(Article).where(
+            Article.id == article_id, Article.magasin_id == magasin_id
+        )
+    ).first()
     if art is None:
         raise BusinessError("Article introuvable.", status=404)
 
     if session.exec(select(Ligne).where(Ligne.article_id == article_id)).first():
         raise BusinessError(
-            "Impossible de supprimer un article déjà présent dans des ventes.", status=409
+            "Impossible de supprimer un article déjà présent dans des ventes.",
+            status=409,
         )
 
     ancien = {"nom": art.nom, "reference": art.reference, "prix_vente": art.prix_vente}
@@ -902,7 +989,11 @@ def ajuster_stock(
     motif = str(data["motif"]).strip()
 
     try:
-        art = session.exec(select(Article).where(Article.id == article_id, Article.magasin_id == magasin_id)).first()
+        art = session.exec(
+            select(Article).where(
+                Article.id == article_id, Article.magasin_id == magasin_id
+            )
+        ).first()
         if art is None:
             raise BusinessError("Article introuvable.", status=404)
         ancien_qty = int(art.quantite)
@@ -961,7 +1052,11 @@ def creer_vente(
 
     try:
         if client_id is not None:
-            cl = session.exec(select(Client).where(Client.id == client_id, Client.magasin_id == magasin_id)).first()
+            cl = session.exec(
+                select(Client).where(
+                    Client.id == client_id, Client.magasin_id == magasin_id
+                )
+            ).first()
             if cl is None:
                 raise BusinessError("Client introuvable dans ce magasin.", status=404)
 
@@ -970,9 +1065,15 @@ def creer_vente(
         for item in data["lignes"]:
             aid = int(item["article_id"])
             qty = int(item["quantite"])
-            art = session.exec(select(Article).where(Article.id == aid, Article.magasin_id == magasin_id)).first()
+            art = session.exec(
+                select(Article).where(
+                    Article.id == aid, Article.magasin_id == magasin_id
+                )
+            ).first()
             if art is None:
-                raise BusinessError(f"Article #{aid} introuvable dans ce magasin.", status=404)
+                raise BusinessError(
+                    f"Article #{aid} introuvable dans ce magasin.", status=404
+                )
             if int(art.quantite) < qty:
                 raise BusinessError(
                     f"Stock insuffisant pour {art.nom} (disponible : {art.quantite}, demandé : {qty}).",
@@ -996,7 +1097,10 @@ def creer_vente(
             )
 
         if remise > sous_total:
-            raise BusinessError("La remise ne peut pas dépasser le montant brut de la vente.", status=400)
+            raise BusinessError(
+                "La remise ne peut pas dépasser le montant brut de la vente.",
+                status=400,
+            )
         total = sous_total - remise
         raw_recu = data.get("montant_recu")
         montant_recu: int | None = None
@@ -1066,7 +1170,10 @@ def creer_vente(
                 "total": total,
                 "remise": remise,
                 "mode_paiement": mode_paiement,
-                "articles": [{"nom": l["nom"], "quantite": l["quantite"]} for l in lignes_preparees],
+                "articles": [
+                    {"nom": l["nom"], "quantite": l["quantite"]}
+                    for l in lignes_preparees
+                ],
             },
         )
         session.commit()
@@ -1076,7 +1183,9 @@ def creer_vente(
 
     if cache:
         cache.invalidate_store(magasin_id)
-    return obtenir_vente_detail(session, magasin_id, vente_id, inclure_benefice=(role in ("patron", "gerant")))
+    return obtenir_vente_detail(
+        session, magasin_id, vente_id, inclure_benefice=(role in ("patron", "gerant"))
+    )
 
 
 def annuler_vente(
@@ -1095,7 +1204,9 @@ def annuler_vente(
         )
 
     try:
-        vente = session.exec(select(Vente).where(Vente.id == vente_id, Vente.magasin_id == magasin_id)).first()
+        vente = session.exec(
+            select(Vente).where(Vente.id == vente_id, Vente.magasin_id == magasin_id)
+        ).first()
         if vente is None:
             raise BusinessError("Vente introuvable.", status=404)
         if vente.statut == "annulee":
@@ -1112,7 +1223,9 @@ def annuler_vente(
 
         for ligne in lignes:
             art = session.exec(
-                select(Article).where(Article.id == ligne.article_id, Article.magasin_id == magasin_id)
+                select(Article).where(
+                    Article.id == ligne.article_id, Article.magasin_id == magasin_id
+                )
             ).first()
             if art:
                 art.quantite = int(art.quantite) + int(ligne.quantite)
@@ -1153,7 +1266,9 @@ def annuler_vente(
 def obtenir_vente_detail(
     session: Session, magasin_id: int, vente_id: int, inclure_benefice: bool = True
 ) -> dict[str, Any]:
-    vente = session.exec(select(Vente).where(Vente.id == vente_id, Vente.magasin_id == magasin_id)).first()
+    vente = session.exec(
+        select(Vente).where(Vente.id == vente_id, Vente.magasin_id == magasin_id)
+    ).first()
     if vente is None:
         raise BusinessError("Vente introuvable.", status=404)
 
@@ -1180,14 +1295,22 @@ def obtenir_vente_detail(
 
     if vente.annulee_par:
         ann_nom = session.exec(
-            select(User.nom).join(Employe, Employe.user_id == User.id).where(Employe.id == vente.annulee_par)
+            select(User.nom)
+            .join(Employe, Employe.user_id == User.id)
+            .where(Employe.id == vente.annulee_par)
         ).first()
         vd["annulee_par_nom"] = ann_nom
     else:
         vd["annulee_par_nom"] = None
 
     ligne_rows = session.exec(
-        select(Ligne, Article.nom, Article.reference, Article.imei_ou_serie, Article.code_barres)
+        select(
+            Ligne,
+            Article.nom,
+            Article.reference,
+            Article.imei_ou_serie,
+            Article.code_barres,
+        )
         .join(Article, Article.id == Ligne.article_id)
         .where(Ligne.vente_id == vente_id)
         .order_by(Ligne.id.asc())  # type: ignore[union-attr]
@@ -1202,7 +1325,9 @@ def obtenir_vente_detail(
         ld["article_imei"] = art_imei or ""
         ld["article_code_barres"] = art_cb or ""
         if inclure_benefice:
-            benefice += (int(l_obj.prix_unitaire) - int(l_obj.prix_achat_unitaire)) * int(l_obj.quantite)
+            benefice += (
+                int(l_obj.prix_unitaire) - int(l_obj.prix_achat_unitaire)
+            ) * int(l_obj.quantite)
         else:
             ld.pop("prix_achat_unitaire", None)
         lignes.append(ld)
@@ -1229,10 +1354,15 @@ def creer_achat(
     try:
         if fournisseur_id is not None:
             f = session.exec(
-                select(Fournisseur).where(Fournisseur.id == fournisseur_id, Fournisseur.magasin_id == magasin_id)
+                select(Fournisseur).where(
+                    Fournisseur.id == fournisseur_id,
+                    Fournisseur.magasin_id == magasin_id,
+                )
             ).first()
             if f is None:
-                raise BusinessError("Fournisseur introuvable dans ce magasin.", status=404)
+                raise BusinessError(
+                    "Fournisseur introuvable dans ce magasin.", status=404
+                )
 
         total = 0
         lignes_ok: list[dict[str, Any]] = []
@@ -1240,7 +1370,11 @@ def creer_achat(
             aid = int(item["article_id"])
             qty = int(item["quantite"])
             pa = int(item["prix_achat"])
-            art = session.exec(select(Article).where(Article.id == aid, Article.magasin_id == magasin_id)).first()
+            art = session.exec(
+                select(Article).where(
+                    Article.id == aid, Article.magasin_id == magasin_id
+                )
+            ).first()
             if art is None:
                 raise BusinessError(f"Article #{aid} introuvable.", status=404)
             total += qty * pa
@@ -1263,7 +1397,14 @@ def creer_achat(
             art = lo["article"]
             qty = int(lo["qty"])
             pa = int(lo["prix_achat"])
-            session.add(AchatLigne(achat_id=achat_id, article_id=int(art.id or 0), quantite=qty, prix_achat=pa))
+            session.add(
+                AchatLigne(
+                    achat_id=achat_id,
+                    article_id=int(art.id or 0),
+                    quantite=qty,
+                    prix_achat=pa,
+                )
+            )
             if statut == "recu":
                 old_pa = int(art.prix_achat)
                 art.quantite = int(art.quantite) + qty
@@ -1290,7 +1431,10 @@ def creer_achat(
                         entite="article",
                         entite_id=art.id,
                         anciennes_valeurs={"prix_achat": old_pa},
-                        nouvelles_valeurs={"prix_achat": pa, "source": f"Achat #{achat_id}"},
+                        nouvelles_valeurs={
+                            "prix_achat": pa,
+                            "source": f"Achat #{achat_id}",
+                        },
                     )
 
         enregistrer_journal(
@@ -1300,7 +1444,11 @@ def creer_achat(
             action="creation",
             entite="achat",
             entite_id=achat_id,
-            nouvelles_valeurs={"total": total, "statut": statut, "nb_lignes": len(lignes_ok)},
+            nouvelles_valeurs={
+                "total": total,
+                "statut": statut,
+                "nb_lignes": len(lignes_ok),
+            },
         )
         session.commit()
         session.refresh(achat)
@@ -1327,15 +1475,23 @@ def recevoir_achat(
         if achat is None:
             raise BusinessError("Achat introuvable.", status=404)
         if achat.statut == "recu":
-            raise BusinessError("Cet approvisionnement a déjà été réceptionné.", status=409)
+            raise BusinessError(
+                "Cet approvisionnement a déjà été réceptionné.", status=409
+            )
         if achat.statut == "annule":
-            raise BusinessError("Impossible de réceptionner une commande annulée.", status=409)
+            raise BusinessError(
+                "Impossible de réceptionner une commande annulée.", status=409
+            )
 
-        lignes = session.exec(select(AchatLigne).where(AchatLigne.achat_id == achat_id)).all()
+        lignes = session.exec(
+            select(AchatLigne).where(AchatLigne.achat_id == achat_id)
+        ).all()
         now_str = now_iso()
         for al in lignes:
             art = session.exec(
-                select(Article).where(Article.id == al.article_id, Article.magasin_id == magasin_id)
+                select(Article).where(
+                    Article.id == al.article_id, Article.magasin_id == magasin_id
+                )
             ).first()
             if art is None:
                 continue
@@ -1364,7 +1520,10 @@ def recevoir_achat(
                     entite="article",
                     entite_id=art.id,
                     anciennes_valeurs={"prix_achat": old_pa},
-                    nouvelles_valeurs={"prix_achat": int(al.prix_achat), "source": f"Achat #{achat_id}"},
+                    nouvelles_valeurs={
+                        "prix_achat": int(al.prix_achat),
+                        "source": f"Achat #{achat_id}",
+                    },
                 )
 
         achat.statut = "recu"
@@ -1503,8 +1662,15 @@ def creer_depense(
 # Traçabilité, Journal, Dashboard (avec Cache Redis) & Exports CSV
 # ---------------------------------------------------------------------------
 
-def tracabilite_article(session: Session, magasin_id: int, article_id: int) -> dict[str, Any]:
-    art = session.exec(select(Article).where(Article.id == article_id, Article.magasin_id == magasin_id)).first()
+
+def tracabilite_article(
+    session: Session, magasin_id: int, article_id: int
+) -> dict[str, Any]:
+    art = session.exec(
+        select(Article).where(
+            Article.id == article_id, Article.magasin_id == magasin_id
+        )
+    ).first()
     if art is None:
         raise BusinessError("Article introuvable.", status=404)
 
@@ -1602,7 +1768,11 @@ def tracabilite_employe(
         )
         .join(Vente, Vente.id == Ligne.vente_id)
         .join(Article, Article.id == Ligne.article_id)
-        .where(Vente.employe_id == employe_id, Vente.magasin_id == magasin_id, Vente.statut == "validee")
+        .where(
+            Vente.employe_id == employe_id,
+            Vente.magasin_id == magasin_id,
+            Vente.statut == "validee",
+        )
     )
     if debut:
         sold_stmt = sold_stmt.where(func.substr(Vente.date, 1, 10) >= debut[:10])
@@ -1644,7 +1814,9 @@ def tracabilite_employe(
         },
         "resume": {
             "nb_ventes_validees": len(valides),
-            "nb_ventes_annulees": len([v for v in ventes_list if v["statut"] == "annulee"]),
+            "nb_ventes_annulees": len(
+                [v for v in ventes_list if v["statut"] == "annulee"]
+            ),
             "chiffre_affaires": sum(int(v["total"]) for v in valides),
             "total_remises": sum(int(v["remise"]) for v in valides),
         },
@@ -1664,7 +1836,9 @@ def tracabilite_employe(
     }
 
 
-def tracabilite_vente(session: Session, magasin_id: int, vente_id: int) -> dict[str, Any]:
+def tracabilite_vente(
+    session: Session, magasin_id: int, vente_id: int
+) -> dict[str, Any]:
     vente = obtenir_vente_detail(session, magasin_id, vente_id, inclure_benefice=True)
     mvt_rows = session.exec(
         select(Mouvement, Article.nom, User.nom)
@@ -1678,7 +1852,11 @@ def tracabilite_vente(session: Session, magasin_id: int, vente_id: int) -> dict[
         select(Journal, User.nom)
         .outerjoin(Employe, Employe.id == Journal.employe_id)
         .outerjoin(User, User.id == Employe.user_id)
-        .where(Journal.entite == "vente", Journal.entite_id == vente_id, Journal.magasin_id == magasin_id)
+        .where(
+            Journal.entite == "vente",
+            Journal.entite_id == vente_id,
+            Journal.magasin_id == magasin_id,
+        )
         .order_by(Journal.date_heure.asc(), Journal.id.asc())  # type: ignore[union-attr]
     ).all()
     return {
@@ -1688,8 +1866,7 @@ def tracabilite_vente(session: Session, magasin_id: int, vente_id: int) -> dict[
             for m, art_nom, u_nom in mvt_rows
         ],
         "journal": [
-            {**model_dict(j), "employe_nom": u_nom}
-            for j, u_nom in journal_rows
+            {**model_dict(j), "employe_nom": u_nom} for j, u_nom in journal_rows
         ],
     }
 
@@ -1718,7 +1895,9 @@ def lister_journal(
     if fin:
         filters.append(func.substr(Journal.date_heure, 1, 10) <= fin[:10])
 
-    total = int(session.exec(select(func.count()).select_from(Journal).where(*filters)).one())
+    total = int(
+        session.exec(select(func.count()).select_from(Journal).where(*filters)).one()
+    )
     offset = max(0, (page - 1) * limite)
     rows = session.exec(
         select(Journal, User.nom, User.role)
@@ -1804,7 +1983,9 @@ def calculer_dashboard(
 
     stock_bas = session.exec(
         select(Article)
-        .where(Article.magasin_id == magasin_id, Article.quantite <= Article.seuil_alerte)
+        .where(
+            Article.magasin_id == magasin_id, Article.quantite <= Article.seuil_alerte
+        )
         .order_by(Article.quantite.asc())  # type: ignore[union-attr]
     ).all()
 
@@ -1827,7 +2008,15 @@ def calculer_dashboard(
 
     if role in ("patron", "gerant"):
         marge_lignes = session.exec(
-            select(func.coalesce(func.sum((Ligne.prix_unitaire - Ligne.prix_achat_unitaire) * Ligne.quantite), 0))
+            select(
+                func.coalesce(
+                    func.sum(
+                        (Ligne.prix_unitaire - Ligne.prix_achat_unitaire)
+                        * Ligne.quantite
+                    ),
+                    0,
+                )
+            )
             .join(Vente, Vente.id == Ligne.vente_id)
             .where(Vente.magasin_id == magasin_id, Vente.statut == "validee")
         ).one()
@@ -1865,14 +2054,16 @@ def calculer_dashboard(
         ).all()
 
         emp_rows = session.exec(
-            select(Employe, User).join(User, User.id == Employe.user_id).where(Employe.magasin_id == magasin_id)
+            select(Employe, User)
+            .join(User, User.id == Employe.user_id)
+            .where(Employe.magasin_id == magasin_id)
         ).all()
         classement_employes: list[dict[str, Any]] = []
         for emp_obj, user_obj in emp_rows:
             v_stats = session.exec(
-                select(func.count(Vente.id), func.coalesce(func.sum(Vente.total), 0)).where(
-                    Vente.employe_id == emp_obj.id, Vente.statut == "validee"
-                )
+                select(
+                    func.count(Vente.id), func.coalesce(func.sum(Vente.total), 0)
+                ).where(Vente.employe_id == emp_obj.id, Vente.statut == "validee")
             ).one()
             classement_employes.append(
                 {
@@ -1894,27 +2085,42 @@ def calculer_dashboard(
                 (
                     (Vente.statut == "annulee")
                     | (Vente.remise >= 10000)
-                    | (((Vente.total + Vente.remise) > 0) & (Vente.remise * 10 >= (Vente.total + Vente.remise)))
+                    | (
+                        ((Vente.total + Vente.remise) > 0)
+                        & (Vente.remise * 10 >= (Vente.total + Vente.remise))
+                    )
                 ),
             )
             .order_by(Vente.date.desc())  # type: ignore[union-attr]
             .limit(6)
         ).all()
 
+        # Même expression dans SELECT / GROUP BY / ORDER BY, avec des littéraux SQL
+        # (et non des paramètres liés) pour que PostgreSQL les reconnaisse comme identiques.
+        jour = func.substr(Vente.date, literal_column("1"), literal_column("10"))
         serie_rows = session.exec(
             select(
-                func.substr(Vente.date, 1, 10).label("jour"),
+                jour.label("jour"),
                 func.sum(Vente.total).label("ca"),
                 func.count(Vente.id).label("nb_ventes"),
             )
             .where(Vente.magasin_id == magasin_id, Vente.statut == "validee")
-            .group_by(func.substr(Vente.date, 1, 10))
-            .order_by(func.substr(Vente.date, 1, 10).asc())
+            .group_by(jour)
+            .order_by(jour.desc())
             .limit(14)
         ).all()
+        serie_rows = list(reversed(serie_rows))  # ordre chronologique pour le graphique
 
         marge_mois = session.exec(
-            select(func.coalesce(func.sum((Ligne.prix_unitaire - Ligne.prix_achat_unitaire) * Ligne.quantite), 0))
+            select(
+                func.coalesce(
+                    func.sum(
+                        (Ligne.prix_unitaire - Ligne.prix_achat_unitaire)
+                        * Ligne.quantite
+                    ),
+                    0,
+                )
+            )
             .join(Vente, Vente.id == Ligne.vente_id)
             .where(
                 Vente.magasin_id == magasin_id,
@@ -2008,7 +2214,19 @@ def exporter_rapport_csv(
 ) -> tuple[str, str]:
     lines: list[list[Any]] = []
     if type_rapport == "ventes":
-        lines.append(["ID", "Date", "Vendeur", "Client", "Paiement", "Remise (FCFA)", "Total (FCFA)", "Statut", "Motif annulation"])
+        lines.append(
+            [
+                "ID",
+                "Date",
+                "Vendeur",
+                "Client",
+                "Paiement",
+                "Remise (FCFA)",
+                "Total (FCFA)",
+                "Statut",
+                "Motif annulation",
+            ]
+        )
         stmt = (
             select(Vente, User.nom, Client.nom)
             .join(Employe, Employe.id == Vente.employe_id)
@@ -2022,10 +2240,24 @@ def exporter_rapport_csv(
             stmt = stmt.where(func.substr(Vente.date, 1, 10) <= fin[:10])
         stmt = stmt.order_by(Vente.date.desc())  # type: ignore[union-attr]
         for v, emp_nom, cl_nom in session.exec(stmt).all():
-            lines.append([v.id, v.date, emp_nom, cl_nom or "Comptoir", v.mode_paiement, v.remise, v.total, v.statut, v.motif_annulation or ""])
+            lines.append(
+                [
+                    v.id,
+                    v.date,
+                    emp_nom,
+                    cl_nom or "Comptoir",
+                    v.mode_paiement,
+                    v.remise,
+                    v.total,
+                    v.statut,
+                    v.motif_annulation or "",
+                ]
+            )
         filename = "rapport-ventes.csv"
     elif type_rapport == "depenses":
-        lines.append(["ID", "Date", "Catégorie", "Libellé", "Montant (FCFA)", "Enregistré par"])
+        lines.append(
+            ["ID", "Date", "Catégorie", "Libellé", "Montant (FCFA)", "Enregistré par"]
+        )
         rows = session.exec(
             select(Depense, User.nom)
             .join(Employe, Employe.id == Depense.employe_id)
@@ -2037,43 +2269,104 @@ def exporter_rapport_csv(
             lines.append([d.id, d.date, d.categorie, d.libelle, d.montant, emp_nom])
         filename = "rapport-depenses.csv"
     elif type_rapport == "stock":
-        lines.append(["Référence", "Article", "Prix Achat (FCFA)", "Prix Vente (FCFA)", "Quantité", "Seuil Alerte"])
+        lines.append(
+            [
+                "Référence",
+                "Article",
+                "Prix Achat (FCFA)",
+                "Prix Vente (FCFA)",
+                "Quantité",
+                "Seuil Alerte",
+            ]
+        )
         rows = session.exec(
             select(Article).where(Article.magasin_id == magasin_id).order_by(Article.nom.asc())  # type: ignore[union-attr]
         ).all()
         for a in rows:
-            lines.append([a.reference, a.nom, a.prix_achat, a.prix_vente, a.quantite, a.seuil_alerte])
+            lines.append(
+                [
+                    a.reference,
+                    a.nom,
+                    a.prix_achat,
+                    a.prix_vente,
+                    a.quantite,
+                    a.seuil_alerte,
+                ]
+            )
         filename = "etat-stock.csv"
     elif type_rapport == "clients":
-        lines.append(["ID", "Nom", "Téléphone", "E-mail", "Adresse", "Nb achats validés", "Total dépensé (FCFA)"])
+        lines.append(
+            [
+                "ID",
+                "Nom",
+                "Téléphone",
+                "E-mail",
+                "Adresse",
+                "Nb achats validés",
+                "Total dépensé (FCFA)",
+            ]
+        )
         clients = session.exec(
             select(Client).where(Client.magasin_id == magasin_id).order_by(Client.nom.asc())  # type: ignore[union-attr]
         ).all()
         stats_rows = session.exec(
-            select(Vente.client_id, func.count(Vente.id), func.coalesce(func.sum(Vente.total), 0))
+            select(
+                Vente.client_id,
+                func.count(Vente.id),
+                func.coalesce(func.sum(Vente.total), 0),
+            )
             .where(Vente.magasin_id == magasin_id, Vente.statut == "validee", Vente.client_id.is_not(None))  # type: ignore[union-attr]
             .group_by(Vente.client_id)
         ).all()
-        stats_map = {int(r[0]): (int(r[1] or 0), int(r[2] or 0)) for r in stats_rows if r[0] is not None}
+        stats_map = {
+            int(r[0]): (int(r[1] or 0), int(r[2] or 0))
+            for r in stats_rows
+            if r[0] is not None
+        }
         for c in clients:
             nb_a, tot_d = stats_map.get(int(c.id or 0), (0, 0))
             lines.append([c.id, c.nom, c.telephone, c.email, c.adresse, nb_a, tot_d])
         filename = "fichier-clients.csv"
     else:
-        lines.append(["ID", "Date/Heure", "Employé", "Action", "Entité", "ID Entité", "Anciennes valeurs", "Nouvelles valeurs"])
-        journal_data = lister_journal(session, magasin_id, debut=debut, fin=fin, page=1, limite=500)
+        lines.append(
+            [
+                "ID",
+                "Date/Heure",
+                "Employé",
+                "Action",
+                "Entité",
+                "ID Entité",
+                "Anciennes valeurs",
+                "Nouvelles valeurs",
+            ]
+        )
+        journal_data = lister_journal(
+            session, magasin_id, debut=debut, fin=fin, page=1, limite=500
+        )
         for item in journal_data["items"]:
-            lines.append([
-                item["id"],
-                item["date_heure"],
-                item.get("employe_nom") or "Système",
-                item["action"],
-                item["entite"],
-                item.get("entite_id") or "",
-                json.dumps(item.get("anciennes_valeurs"), ensure_ascii=False) if item.get("anciennes_valeurs") else "",
-                json.dumps(item.get("nouvelles_valeurs"), ensure_ascii=False) if item.get("nouvelles_valeurs") else "",
-            ])
+            lines.append(
+                [
+                    item["id"],
+                    item["date_heure"],
+                    item.get("employe_nom") or "Système",
+                    item["action"],
+                    item["entite"],
+                    item.get("entite_id") or "",
+                    (
+                        json.dumps(item.get("anciennes_valeurs"), ensure_ascii=False)
+                        if item.get("anciennes_valeurs")
+                        else ""
+                    ),
+                    (
+                        json.dumps(item.get("nouvelles_valeurs"), ensure_ascii=False)
+                        if item.get("nouvelles_valeurs")
+                        else ""
+                    ),
+                ]
+            )
         filename = "journal-audit.csv"
 
-    csv_body = "\r\n".join(";".join(escape_csv_cell(cell) for cell in row) for row in lines)
+    csv_body = "\r\n".join(
+        ";".join(escape_csv_cell(cell) for cell in row) for row in lines
+    )
     return filename, "\ufeff" + csv_body
