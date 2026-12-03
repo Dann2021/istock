@@ -1,0 +1,14 @@
+node_modules
+.venv
+dist
+data
+.git
+.playwright-cli
+.pytest_cache
+__pycache__
+*.pyc
+*.log
+.env
+.env.*
+!.env.example
+database.db
