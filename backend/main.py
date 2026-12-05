@@ -92,7 +92,7 @@ def create_app(
         app_instance.state.engine.dispose()
 
     application = FastAPI(
-        title="Valmont Gestion API",
+        title="iStock API",
         description="API SaaS multi-secteur pour commerces (FastAPI, SQLModel, JWT + Refresh Token, Redis Cache)",
         version="2.0.0",
         docs_url="/api/docs",

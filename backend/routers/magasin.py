@@ -63,7 +63,9 @@ def renouveler_ma_licence(
     session: Session = Depends(get_session),
     cache: CacheManager = Depends(get_cache),
 ) -> dict[str, Any]:
-    lic = renouveler_licence(session, auth.magasin_id, auth.employe_id, payload.cle, cache=cache)
+    lic = renouveler_licence(
+        session, auth.magasin_id, auth.employe_id, payload.cle, cache=cache
+    )
     return {"licence": lic}
 
 
@@ -139,6 +141,7 @@ def update_magasin(
 # Employés
 # ---------------------------------------------------------------------------
 
+
 @router.get("/employes")
 def list_employes(
     auth: AuthContext = Depends(require_roles("patron")),
@@ -164,18 +167,26 @@ def list_employes(
     }
 
 
-@router.post("/employes", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_active_license)])
+@router.post(
+    "/employes",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_active_license)],
+)
 def create_employe_route(
     payload: EmployeCreateRequest,
     auth: AuthContext = Depends(require_roles("patron")),
     session: Session = Depends(get_session),
     cache: CacheManager = Depends(get_cache),
 ) -> dict[str, Any]:
-    emp = creer_employe(session, auth.magasin_id, auth.employe_id, payload.model_dump(), cache=cache)
+    emp = creer_employe(
+        session, auth.magasin_id, auth.employe_id, payload.model_dump(), cache=cache
+    )
     return {"employe": emp}
 
 
-@router.patch("/employes/{target_emp_id}", dependencies=[Depends(require_active_license)])
+@router.patch(
+    "/employes/{target_emp_id}", dependencies=[Depends(require_active_license)]
+)
 def update_employe_route(
     target_emp_id: int,
     payload: EmployeUpdateRequest,
@@ -192,12 +203,18 @@ def update_employe_route(
         raise BusinessError("Employé introuvable.", status=404)
     emp, user = pair
     if user.role == "patron":
-        raise BusinessError("Le compte patron ne peut pas être modifié via cette route.", status=400)
+        raise BusinessError(
+            "Le compte patron ne peut pas être modifié via cette route.", status=400
+        )
 
     old_vals = {"role": user.role, "actif": bool(user.actif), "poste": emp.poste}
     new_actif = int(payload.actif) if payload.actif is not None else int(user.actif)
     raw_new_role = (payload.role or user.role).strip().lower()
-    new_role = "vendeur" if raw_new_role in ("caisse", "caissier", "caissière") else raw_new_role
+    new_role = (
+        "vendeur"
+        if raw_new_role in ("caisse", "caissier", "caissière")
+        else raw_new_role
+    )
     if new_role not in ("gerant", "vendeur"):
         raise ValidationError("Rôle invalide (gerant ou vendeur / caisse).")
     new_poste = (payload.poste or emp.poste).strip()
@@ -209,7 +226,9 @@ def update_employe_route(
     user.actif = new_actif
     if payload.motdepasse:
         if len(payload.motdepasse) < 6:
-            raise ValidationError("Le mot de passe doit contenir au moins 6 caractères.")
+            raise ValidationError(
+                "Le mot de passe doit contenir au moins 6 caractères."
+            )
         user.motdepasse = hash_password(payload.motdepasse)
     emp.poste = new_poste
     emp.salaire = new_salaire
@@ -224,7 +243,11 @@ def update_employe_route(
         entite="employe",
         entite_id=target_emp_id,
         anciennes_valeurs=old_vals,
-        nouvelles_valeurs={"role": new_role, "actif": bool(new_actif), "poste": new_poste},
+        nouvelles_valeurs={
+            "role": new_role,
+            "actif": bool(new_actif),
+            "poste": new_poste,
+        },
     )
     session.commit()
     session.refresh(emp)
@@ -246,6 +269,7 @@ def update_employe_route(
 # Catégories (avec cache Redis)
 # ---------------------------------------------------------------------------
 
+
 @router.get("/categories")
 def list_categories(
     auth: AuthContext = Depends(get_current_auth),
@@ -266,7 +290,11 @@ def list_categories(
     return {"categories": data}
 
 
-@router.post("/categories", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_active_license)])
+@router.post(
+    "/categories",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_active_license)],
+)
 def create_categorie(
     payload: CategorieCreateRequest,
     auth: AuthContext = Depends(require_roles("patron", "gerant")),
@@ -301,7 +329,11 @@ def delete_categorie(
     session: Session = Depends(get_session),
     cache: CacheManager = Depends(get_cache),
 ) -> dict[str, bool]:
-    cat = session.exec(select(Categorie).where(Categorie.id == cid, Categorie.magasin_id == auth.magasin_id)).first()
+    cat = session.exec(
+        select(Categorie).where(
+            Categorie.id == cid, Categorie.magasin_id == auth.magasin_id
+        )
+    ).first()
     if cat is None:
         raise BusinessError("Catégorie introuvable.", status=404)
     old_nom = cat.nom
@@ -324,6 +356,7 @@ def delete_categorie(
 # Fournisseurs
 # ---------------------------------------------------------------------------
 
+
 @router.get("/fournisseurs")
 def list_fournisseurs(
     auth: AuthContext = Depends(require_roles("patron", "gerant")),
@@ -337,7 +370,11 @@ def list_fournisseurs(
     return {"fournisseurs": [model_dict(f) for f in rows]}
 
 
-@router.post("/fournisseurs", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_active_license)])
+@router.post(
+    "/fournisseurs",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_active_license)],
+)
 def create_fournisseur(
     payload: FournisseurPayloadRequest,
     auth: AuthContext = Depends(require_roles("patron", "gerant")),
@@ -376,7 +413,9 @@ def update_fournisseur(
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     f = session.exec(
-        select(Fournisseur).where(Fournisseur.id == fid, Fournisseur.magasin_id == auth.magasin_id)
+        select(Fournisseur).where(
+            Fournisseur.id == fid, Fournisseur.magasin_id == auth.magasin_id
+        )
     ).first()
     if f is None:
         raise BusinessError("Fournisseur introuvable.", status=404)
@@ -399,7 +438,9 @@ def delete_fournisseur(
     session: Session = Depends(get_session),
 ) -> dict[str, bool]:
     f = session.exec(
-        select(Fournisseur).where(Fournisseur.id == fid, Fournisseur.magasin_id == auth.magasin_id)
+        select(Fournisseur).where(
+            Fournisseur.id == fid, Fournisseur.magasin_id == auth.magasin_id
+        )
     ).first()
     if f is None:
         raise BusinessError("Fournisseur introuvable.", status=404)
@@ -412,6 +453,7 @@ def delete_fournisseur(
 # Clients
 # ---------------------------------------------------------------------------
 
+
 @router.get("/clients")
 def list_clients(
     auth: AuthContext = Depends(get_current_auth),
@@ -423,7 +465,11 @@ def list_clients(
         .order_by(Client.nom.asc())  # type: ignore[union-attr]
     ).all()
     stats_rows = session.exec(
-        select(Vente.client_id, func.count(Vente.id), func.coalesce(func.sum(Vente.total), 0))
+        select(
+            Vente.client_id,
+            func.count(Vente.id),
+            func.coalesce(func.sum(Vente.total), 0),
+        )
         .where(
             Vente.magasin_id == auth.magasin_id,
             Vente.statut == "validee",
@@ -431,7 +477,11 @@ def list_clients(
         )
         .group_by(Vente.client_id)
     ).all()
-    stats_map = {int(r[0]): (int(r[1] or 0), int(r[2] or 0)) for r in stats_rows if r[0] is not None}
+    stats_map = {
+        int(r[0]): (int(r[1] or 0), int(r[2] or 0))
+        for r in stats_rows
+        if r[0] is not None
+    }
     clients_list = []
     for c in rows:
         nb_achats, total_depense = stats_map.get(int(c.id or 0), (0, 0))
@@ -483,7 +533,11 @@ def list_client_ventes(
     }
 
 
-@router.post("/clients", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_active_license)])
+@router.post(
+    "/clients",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_active_license)],
+)
 def create_client(
     payload: ClientPayloadRequest,
     auth: AuthContext = Depends(get_current_auth),
@@ -522,7 +576,9 @@ def update_client(
     session: Session = Depends(get_session),
 ) -> dict[str, Any]:
     valider_client(payload.model_dump())
-    c = session.exec(select(Client).where(Client.id == cid, Client.magasin_id == auth.magasin_id)).first()
+    c = session.exec(
+        select(Client).where(Client.id == cid, Client.magasin_id == auth.magasin_id)
+    ).first()
     if c is None:
         raise BusinessError("Client introuvable.", status=404)
     c.nom = payload.nom.strip()
@@ -542,3 +598,20 @@ def update_client(
     session.commit()
     session.refresh(c)
     return {"client": model_dict(c)}
+
+
+@router.delete("/clients/{cid}", dependencies=[Depends(require_active_license)])
+def delete_client(
+    cid: int,
+    auth: AuthContext = Depends(require_roles("patron", "gerant")),
+    session: Session = Depends(get_session),
+) -> dict[str, bool]:
+    f = session.exec(
+        select(Client).where(Client.id == cid, Client.magasin_id == auth.magasin_id)
+    ).first()
+
+    if f is None:
+        raise BusinessError("Client introuvable.", status=404)
+    session.delete(f)
+    session.commit()
+    return {"supprime": True}

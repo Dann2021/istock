@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from "@/src/contexts/AuthContext";
+import { useTheme } from "@/src/contexts/ThemeContext";
+import { api, ApiError } from "@/src/lib/api";
+import type { UserRole } from "@/src/lib/types";
+import { cn, formatRoleLabel } from "@/src/lib/utils";
 import {
   AlertTriangle,
+  BadgeCheck,
   FileSpreadsheet,
   History,
   KeyRound,
@@ -16,27 +20,25 @@ import {
   ShoppingCart,
   Sun,
   Truck,
-  Users,
   UserCheck,
+  Users,
   X,
-} from 'lucide-react';
-import { toast } from 'sonner';
-import { BrandLogo } from './BrandLogo';
-import { PWAInstallButton } from './PWAInstallButton';
-import { Button } from './ui/button';
+} from "lucide-react";
+import React, { useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { BrandLogo } from "./BrandLogo";
+import { PWAInstallButton } from "./PWAInstallButton";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from './ui/dialog';
-import { Input } from './ui/input';
-import { useAuth } from '@/src/contexts/AuthContext';
-import { useTheme } from '@/src/contexts/ThemeContext';
-import { api, ApiError } from '@/src/lib/api';
-import { cn, formatRoleLabel } from '@/src/lib/utils';
-import type { UserRole } from '@/src/lib/types';
+} from "./ui/dialog";
+import { Input } from "./ui/input";
 
 interface NavItem {
   to: string;
@@ -46,16 +48,61 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, roles: ['patron', 'gerant', 'vendeur'] },
-  { to: '/ventes', label: 'Caisse & Ventes', icon: ShoppingCart, roles: ['patron', 'gerant', 'vendeur'] },
-  { to: '/articles', label: 'Articles & Stock', icon: Package, roles: ['patron', 'gerant', 'vendeur'] },
-  { to: '/achats', label: 'Achats & Fournisseurs', icon: Truck, roles: ['patron', 'gerant'] },
-  { to: '/depenses', label: 'Dépenses', icon: Receipt, roles: ['patron', 'gerant'] },
-  { to: '/clients', label: 'Clients', icon: UserCheck, roles: ['patron', 'gerant', 'vendeur'] },
-  { to: '/tracabilite', label: 'Traçabilité & Audit', icon: History, roles: ['patron', 'gerant'] },
-  { to: '/rapports', label: 'Rapports CSV', icon: FileSpreadsheet, roles: ['patron', 'gerant'] },
-  { to: '/equipe', label: 'Équipe & Rôles', icon: Users, roles: ['patron'] },
-  { to: '/parametres', label: 'Magasin & Licence', icon: Settings, roles: ['patron'] },
+  {
+    to: "/",
+    label: "Tableau de bord",
+    icon: LayoutDashboard,
+    roles: ["patron", "gerant", "vendeur"],
+  },
+  {
+    to: "/ventes",
+    label: "Caisse & Ventes",
+    icon: ShoppingCart,
+    roles: ["patron", "gerant", "vendeur"],
+  },
+  {
+    to: "/articles",
+    label: "Articles & Stock",
+    icon: Package,
+    roles: ["patron", "gerant", "vendeur"],
+  },
+  {
+    to: "/achats",
+    label: "Achats & Fournisseurs",
+    icon: Truck,
+    roles: ["patron", "gerant"],
+  },
+  {
+    to: "/depenses",
+    label: "Dépenses",
+    icon: Receipt,
+    roles: ["patron", "gerant"],
+  },
+  {
+    to: "/clients",
+    label: "Clients",
+    icon: UserCheck,
+    roles: ["patron", "gerant", "vendeur"],
+  },
+  {
+    to: "/tracabilite",
+    label: "Traçabilité & Audit",
+    icon: History,
+    roles: ["patron", "gerant"],
+  },
+  {
+    to: "/rapports",
+    label: "Rapports CSV",
+    icon: FileSpreadsheet,
+    roles: ["patron", "gerant"],
+  },
+  { to: "/equipe", label: "Équipe & Rôles", icon: Users, roles: ["patron"] },
+  {
+    to: "/parametres",
+    label: "Magasin & Licence",
+    icon: Settings,
+    roles: ["patron"],
+  },
 ];
 
 export const AppLayout: React.FC = () => {
@@ -63,8 +110,8 @@ export const AppLayout: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pwModalOpen, setPwModalOpen] = useState(false);
-  const [oldPw, setOldPw] = useState('');
-  const [newPw, setNewPw] = useState('');
+  const [oldPw, setOldPw] = useState("");
+  const [newPw, setNewPw] = useState("");
   const [savingPw, setSavingPw] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -74,12 +121,14 @@ export const AppLayout: React.FC = () => {
   const visibleNav = NAV_ITEMS.filter((item) => item.roles.includes(user.role));
   const currentItem =
     visibleNav.find((item) =>
-      item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to)
+      item.to === "/"
+        ? location.pathname === "/"
+        : location.pathname.startsWith(item.to),
     ) ?? visibleNav[0];
 
   const handleLogout = () => {
     logout();
-    navigate('/connexion');
+    navigate("/connexion");
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -90,12 +139,16 @@ export const AppLayout: React.FC = () => {
         ancien_motdepasse: oldPw,
         nouveau_motdepasse: newPw,
       });
-      toast.success('Votre mot de passe a été modifié.');
+      toast.success("Votre mot de passe a été modifié.");
       setPwModalOpen(false);
-      setOldPw('');
-      setNewPw('');
+      setOldPw("");
+      setNewPw("");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Impossible de modifier le mot de passe.');
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Impossible de modifier le mot de passe.",
+      );
     } finally {
       setSavingPw(false);
     }
@@ -115,13 +168,13 @@ export const AppLayout: React.FC = () => {
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/'}
+                end={item.to === "/"}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap',
+                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap",
                     isActive
-                      ? 'bg-[#4f6bff]/12 text-[#4f6bff] dark:bg-[#4f6bff]/20 dark:text-[#8ea1ff]'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
+                      ? "bg-[#4f6bff]/12 text-[#4f6bff] dark:bg-[#4f6bff]/20 dark:text-[#8ea1ff]"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100",
                   )
                 }
               >
@@ -133,9 +186,16 @@ export const AppLayout: React.FC = () => {
         </nav>
         <div className="border-t border-slate-200 p-4 dark:border-slate-800">
           <div className="flex flex-col gap-0.5 min-w-0">
-            <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
-              {user.nom}
-            </span>
+            <div className="flex items-center gap-2.5 min-w-0 justify-between ">
+              <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                {user.nom}
+              </span>
+              <Badge className="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                <BadgeCheck data-icon="inline-start" />
+                Vérifié
+              </Badge>
+            </div>
+
             <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
               {formatRoleLabel(user.role)} · {magasin.devise}
             </span>
@@ -154,7 +214,7 @@ export const AppLayout: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={handleLogout}
-              className="w-full justify-start"
+              className="w-full justify-start text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30"
             >
               <LogOut className="h-3.5 w-3.5" />
               Déconnexion
@@ -189,14 +249,14 @@ export const AppLayout: React.FC = () => {
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    end={item.to === '/'}
+                    end={item.to === "/"}
                     onClick={() => setMobileOpen(false)}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap',
+                        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors whitespace-nowrap",
                         isActive
-                          ? 'bg-[#4f6bff]/12 text-[#4f6bff] dark:bg-[#4f6bff]/20 dark:text-[#8ea1ff]'
-                          : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+                          ? "bg-[#4f6bff]/12 text-[#4f6bff] dark:bg-[#4f6bff]/20 dark:text-[#8ea1ff]"
+                          : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800",
                       )
                     }
                   >
@@ -219,7 +279,12 @@ export const AppLayout: React.FC = () => {
                 <KeyRound className="h-3.5 w-3.5" />
                 Mon mot de passe
               </Button>
-              <Button variant="outline" size="sm" onClick={handleLogout} className="w-full justify-start">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLogout}
+                className="w-full justify-start text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30"
+              >
                 <LogOut className="h-3.5 w-3.5" />
                 Déconnexion
               </Button>
@@ -246,7 +311,7 @@ export const AppLayout: React.FC = () => {
               </span>
               <span className="text-slate-400 hidden sm:inline">/</span>
               <h1 className="font-display font-semibold text-slate-900 dark:text-slate-100 truncate">
-                {currentItem?.label ?? 'Espace de travail'}
+                {currentItem?.label ?? "Espace de travail"}
               </h1>
             </div>
           </div>
@@ -257,13 +322,29 @@ export const AppLayout: React.FC = () => {
               variant="outline"
               size="icon"
               onClick={toggleTheme}
-              title={theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'}
-              aria-label={theme === 'dark' ? 'Passer au thème clair' : 'Passer au thème sombre'}
+              title={
+                theme === "dark"
+                  ? "Passer au thème clair"
+                  : "Passer au thème sombre"
+              }
+              aria-label={
+                theme === "dark"
+                  ? "Passer au thème clair"
+                  : "Passer au thème sombre"
+              }
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
             </Button>
-            {user.role !== 'vendeur' && (
-              <Button size="sm" onClick={() => navigate('/ventes')} className="hidden sm:inline-flex">
+            {user.role !== "vendeur" && (
+              <Button
+                size="sm"
+                onClick={() => navigate("/ventes")}
+                className="hidden sm:inline-flex"
+              >
                 <ShoppingCart className="h-3.5 w-3.5" />
                 Nouvelle vente
               </Button>
@@ -276,10 +357,10 @@ export const AppLayout: React.FC = () => {
           <div
             role="status"
             className={cn(
-              'border-b px-4 sm:px-6 py-2.5 text-sm flex flex-wrap items-center justify-between gap-3 no-print',
+              "border-b px-4 sm:px-6 py-2.5 text-sm flex flex-wrap items-center justify-between gap-3 no-print",
               licence.lecture_seule
-                ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300",
             )}
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -290,11 +371,11 @@ export const AppLayout: React.FC = () => {
               )}
               <span className="font-medium">{licence.message}</span>
             </div>
-            {user.role === 'patron' && (
+            {user.role === "patron" && (
               <Button
                 size="sm"
-                variant={licence.lecture_seule ? 'destructive' : 'outline'}
-                onClick={() => navigate('/parametres')}
+                variant={licence.lecture_seule ? "destructive" : "outline"}
+                onClick={() => navigate("/parametres")}
               >
                 Saisir une nouvelle clé
               </Button>
@@ -326,7 +407,9 @@ export const AppLayout: React.FC = () => {
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">Nouveau mot de passe (min. 6 caractères)</label>
+              <label className="text-sm font-medium">
+                Nouveau mot de passe (min. 6 caractères)
+              </label>
               <Input
                 type="password"
                 required
@@ -336,11 +419,15 @@ export const AppLayout: React.FC = () => {
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setPwModalOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setPwModalOpen(false)}
+              >
                 Annuler
               </Button>
               <Button type="submit" disabled={savingPw || newPw.length < 6}>
-                {savingPw ? 'Mise à jour…' : 'Enregistrer'}
+                {savingPw ? "Mise à jour…" : "Enregistrer"}
               </Button>
             </div>
           </form>
