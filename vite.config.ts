@@ -2,8 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
-import {VitePWA} from 'vite-plugin-pwa';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
@@ -15,8 +15,8 @@ export default defineConfig(() => {
         includeAssets: ['apple-touch-icon.png', 'icon.svg'],
         manifest: {
           id: '/',
-          name: 'Valmont Gestion',
-          short_name: 'Valmont',
+          name: 'iStock',
+          short_name: 'iStock',
           description:
             'Gestion moderne de commerce et point de vente tous secteurs sous licence en FCFA (XAF) — Gabon.',
           theme_color: '#090d16',

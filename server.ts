@@ -1,12 +1,12 @@
 import 'dotenv/config';
 import express from 'express';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import path from 'node:path';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -521,7 +521,7 @@ export class ErrorOverlay extends HTMLElement {}
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(
-      `Valmont Gestion actif sur http://localhost:${PORT} (FastAPI Python sur :${backendPort})`
+      `iStock actif sur http://localhost:${PORT} (FastAPI Python sur :${backendPort})`
     );
   });
 }
