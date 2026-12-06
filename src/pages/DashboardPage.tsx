@@ -21,7 +21,7 @@ import {
   ArrowRight,
   CreditCard,
   FileDown,
-  Package,
+  Package2,
   ShoppingCart,
   TrendingUp,
 } from "lucide-react";
@@ -37,6 +37,15 @@ import {
   YAxis,
 } from "recharts";
 import { toast } from "sonner";
+
+// fonction pour afficher un message en fonction de l'heure de la journée
+const getGreetingMessage = () => {
+  const currentHour = new Date().getHours();
+
+  if (currentHour >= 5 && currentHour < 12) return "Bonjour";
+  if (currentHour >= 12 && currentHour < 18) return "Bon après-midi";
+  return "Bonsoir";
+};
 
 export const DashboardPage: React.FC = () => {
   const { user, magasin } = useAuth();
@@ -98,7 +107,7 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-        Bonne journée, {user?.nom}.
+        {getGreetingMessage()} {user?.nom}
       </h2>
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -191,7 +200,7 @@ export const DashboardPage: React.FC = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Valorisation du stock</CardTitle>
-              <Package className="h-4 w-4 text-[#4f6bff]" />
+              <Package2 className="h-4 w-4 text-[#4f6bff]" />
             </CardHeader>
             <CardContent className="grid sm:grid-cols-3 gap-3">
               <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 min-w-0">

@@ -1,4 +1,30 @@
-import React, { useEffect, useState } from 'react';
+import { Button } from "@/src/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/src/components/ui/dialog";
+import { Input } from "@/src/components/ui/input";
+import { NativeSelect } from "@/src/components/ui/select";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/src/components/ui/tabs";
+import { api, ApiError } from "@/src/lib/api";
+import type {
+  EditorMagasinDetail,
+  EditorMagasinSummary,
+} from "@/src/lib/types";
+import {
+  formatDate,
+  formatDateTime,
+  formatFCFA,
+  formatRoleLabel,
+} from "@/src/lib/utils";
 import {
   AlertTriangle,
   Copy,
@@ -8,22 +34,9 @@ import {
   Plus,
   Save,
   Trash2,
-} from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '@/src/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/src/components/ui/dialog';
-import { Input } from '@/src/components/ui/input';
-import { NativeSelect } from '@/src/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
-import { api, ApiError } from '@/src/lib/api';
-import type { EditorMagasinDetail, EditorMagasinSummary } from '@/src/lib/types';
-import { formatDate, formatDateTime, formatFCFA, formatRoleLabel } from '@/src/lib/utils';
+} from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 interface EditorStoreDetailDialogProps {
   magasinId: number | null;
@@ -33,23 +46,19 @@ interface EditorStoreDetailDialogProps {
   onRequestDelete: (mag: EditorMagasinSummary) => void;
 }
 
-export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = ({
-  magasinId,
-  onOpenChange,
-  editorToken,
-  onUpdated,
-  onRequestDelete,
-}) => {
+export const EditorStoreDetailDialog: React.FC<
+  EditorStoreDetailDialogProps
+> = ({ magasinId, onOpenChange, editorToken, onUpdated, onRequestDelete }) => {
   const [detail, setDetail] = useState<EditorMagasinDetail | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const [editNom, setEditNom] = useState('');
-  const [editAdresse, setEditAdresse] = useState('');
-  const [editTelephone, setEditTelephone] = useState('');
-  const [editDevise, setEditDevise] = useState('XAF');
+  const [editNom, setEditNom] = useState("");
+  const [editAdresse, setEditAdresse] = useState("");
+  const [editTelephone, setEditTelephone] = useState("");
+  const [editDevise, setEditDevise] = useState("XAF");
 
-  const [newPatronPassword, setNewPatronPassword] = useState('');
-  const [assignType, setAssignType] = useState<'vie' | 'limitee'>('limitee');
+  const [newPatronPassword, setNewPatronPassword] = useState("");
+  const [assignType, setAssignType] = useState<"vie" | "limitee">("limitee");
   const [assignDuree, setAssignDuree] = useState(12);
   const [busyAction, setBusyAction] = useState(false);
 
@@ -58,7 +67,7 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
     setEditNom(d.magasin.nom);
     setEditAdresse(d.magasin.adresse);
     setEditTelephone(d.magasin.telephone);
-    setEditDevise(d.magasin.devise || 'XAF');
+    setEditDevise(d.magasin.devise || "XAF");
   };
 
   useEffect(() => {
@@ -75,7 +84,9 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
       })
       .catch((err) => {
         if (!cancelled) {
-          toast.error(err instanceof ApiError ? err.message : 'Chargement impossible.');
+          toast.error(
+            err instanceof ApiError ? err.message : "Chargement impossible.",
+          );
           onOpenChange(false);
         }
       })
@@ -92,17 +103,23 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
     if (!detail) return;
     setBusyAction(true);
     try {
-      const res = await api.editeurModifierMagasin(editorToken, detail.magasin.id, {
-        nom: editNom.trim(),
-        adresse: editAdresse.trim(),
-        telephone: editTelephone.trim(),
-        devise: editDevise.trim().toUpperCase() || 'XAF',
-      });
+      const res = await api.editeurModifierMagasin(
+        editorToken,
+        detail.magasin.id,
+        {
+          nom: editNom.trim(),
+          adresse: editAdresse.trim(),
+          telephone: editTelephone.trim(),
+          devise: editDevise.trim().toUpperCase() || "XAF",
+        },
+      );
       syncForm(res);
-      toast.success('Informations du magasin enregistrées.');
+      toast.success("Informations du magasin enregistrées.");
       onUpdated();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Modification refusée.');
+      toast.error(
+        err instanceof ApiError ? err.message : "Modification refusée.",
+      );
     } finally {
       setBusyAction(false);
     }
@@ -116,17 +133,19 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
       const res = await api.editeurBasculerSuspensionMagasin(
         editorToken,
         detail.magasin.id,
-        nextState
+        nextState,
       );
       syncForm(res);
       toast.success(
         nextState
           ? `Magasin "${res.magasin.nom}" suspendu (connexions bloquées).`
-          : `Magasin "${res.magasin.nom}" réactivé.`
+          : `Magasin "${res.magasin.nom}" réactivé.`,
       );
       onUpdated();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Opération impossible.');
+      toast.error(
+        err instanceof ApiError ? err.message : "Opération impossible.",
+      );
     } finally {
       setBusyAction(false);
     }
@@ -136,16 +155,22 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
     e.preventDefault();
     if (!detail) return;
     if (newPatronPassword.length < 6) {
-      toast.error('Minimum 6 caractères requis.');
+      toast.error("Minimum 6 caractères requis.");
       return;
     }
     setBusyAction(true);
     try {
-      await api.editeurResetMdpPatron(editorToken, detail.magasin.id, newPatronPassword);
-      setNewPatronPassword('');
-      toast.success('Mot de passe du patron réinitialisé.');
+      await api.editeurResetMdpPatron(
+        editorToken,
+        detail.magasin.id,
+        newPatronPassword,
+      );
+      setNewPatronPassword("");
+      toast.success("Mot de passe du patron réinitialisé.");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Réinitialisation impossible.');
+      toast.error(
+        err instanceof ApiError ? err.message : "Réinitialisation impossible.",
+      );
     } finally {
       setBusyAction(false);
     }
@@ -155,15 +180,21 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
     if (!detail) return;
     setBusyAction(true);
     try {
-      const res = await api.editeurAttribuerLicenceMagasin(editorToken, detail.magasin.id, {
-        type: assignType,
-        duree_mois: assignType === 'limitee' ? assignDuree : undefined,
-      });
+      const res = await api.editeurAttribuerLicenceMagasin(
+        editorToken,
+        detail.magasin.id,
+        {
+          type: assignType,
+          duree_mois: assignType === "limitee" ? assignDuree : undefined,
+        },
+      );
       syncForm(res);
-      toast.success('Nouvelle licence générée et activée sur ce magasin.');
+      toast.success("Nouvelle licence générée et activée sur ce magasin.");
       onUpdated();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Attribution impossible.');
+      toast.error(
+        err instanceof ApiError ? err.message : "Attribution impossible.",
+      );
     } finally {
       setBusyAction(false);
     }
@@ -183,27 +214,31 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>
-            {detail ? detail.magasin.nom : 'Chargement du magasin…'}
+            {detail ? detail.magasin.nom : "Chargement du magasin…"}
           </DialogTitle>
           <DialogDescription>
             {detail
               ? `Patron : ${detail.magasin.patron_nom} (${detail.magasin.patron_email}) · ${
                   detail.magasin.suspendu
-                    ? 'Magasin suspendu'
+                    ? "Magasin suspendu"
                     : detail.magasin.licence_statut.message
                 }`
-              : 'Récupération des données en cours.'}
+              : "Récupération des données en cours."}
           </DialogDescription>
         </DialogHeader>
 
         {loading || !detail ? (
-          <div className="py-12 text-center text-sm text-slate-500">Chargement…</div>
+          <div className="py-12 text-center text-sm text-slate-500">
+            Chargement…
+          </div>
         ) : (
           <div className="space-y-4">
             {/* Résumé chiffré */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3">
-                <p className="text-xs text-slate-500">Chiffre d&apos;affaires</p>
+                <p className="text-xs text-slate-500">
+                  Chiffre d&apos;affaires
+                </p>
                 <p className="mt-1 font-display text-base font-bold tabular-nums">
                   {formatFCFA(detail.magasin.ca_total)}
                 </p>
@@ -223,7 +258,8 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
               <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3">
                 <p className="text-xs text-slate-500">Équipe</p>
                 <p className="mt-1 font-display text-base font-bold tabular-nums">
-                  {detail.magasin.nb_employes_actifs} / {detail.magasin.nb_employes} actifs
+                  {detail.magasin.nb_employes_actifs} /{" "}
+                  {detail.magasin.nb_employes} actifs
                 </p>
               </div>
             </div>
@@ -243,12 +279,20 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
               </TabsList>
 
               <TabsContent value="actions" className="space-y-4">
-                <form onSubmit={handleSaveInfo} className="space-y-3 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-                  <h3 className="text-sm font-semibold">Coordonnées du magasin</h3>
+                <form
+                  onSubmit={handleSaveInfo}
+                  className="space-y-3 rounded-lg border border-slate-200 dark:border-slate-800 p-4"
+                >
+                  <h3 className="text-sm font-semibold">
+                    Coordonnées du magasin
+                  </h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label className="text-xs font-medium">Nom</label>
-                      <Input value={editNom} onChange={(e) => setEditNom(e.target.value)} />
+                      <Input
+                        value={editNom}
+                        onChange={(e) => setEditNom(e.target.value)}
+                      />
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs font-medium">Téléphone</label>
@@ -287,7 +331,8 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
                   >
                     <h3 className="text-sm font-semibold">Accès du patron</h3>
                     <p className="text-xs text-slate-500">
-                      Réinitialisez le mot de passe de {detail.magasin.patron_nom}.
+                      Réinitialisez le mot de passe de{" "}
+                      {detail.magasin.patron_nom}.
                     </p>
                     <div className="flex gap-2">
                       <Input
@@ -297,7 +342,13 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
                         placeholder="Min. 6 caractères"
                         className="min-w-0 flex-1"
                       />
-                      <Button type="submit" size="sm" variant="outline" className="shrink-0" disabled={busyAction}>
+                      <Button
+                        type="submit"
+                        size="sm"
+                        variant="outline"
+                        className="shrink-0"
+                        disabled={busyAction}
+                      >
                         <KeyRound className="h-3.5 w-3.5" />
                         Changer
                       </Button>
@@ -305,20 +356,26 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
                   </form>
 
                   <div className="space-y-2.5 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-                    <h3 className="text-sm font-semibold">Attribuer une nouvelle licence</h3>
+                    <h3 className="text-sm font-semibold">
+                      Attribuer une nouvelle licence
+                    </h3>
                     <div className="flex flex-wrap items-center gap-2">
                       <NativeSelect
                         value={assignType}
-                        onChange={(e) => setAssignType(e.target.value as 'vie' | 'limitee')}
+                        onChange={(e) =>
+                          setAssignType(e.target.value as "vie" | "limitee")
+                        }
                         className="w-36"
                       >
                         <option value="limitee">Limitée</option>
                         <option value="vie">À vie</option>
                       </NativeSelect>
-                      {assignType === 'limitee' && (
+                      {assignType === "limitee" && (
                         <NativeSelect
                           value={String(assignDuree)}
-                          onChange={(e) => setAssignDuree(Number(e.target.value))}
+                          onChange={(e) =>
+                            setAssignDuree(Number(e.target.value))
+                          }
                           className="w-28"
                         >
                           <option value="1">1 mois</option>
@@ -328,7 +385,11 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
                           <option value="24">24 mois</option>
                         </NativeSelect>
                       )}
-                      <Button size="sm" onClick={handleAssignLicence} disabled={busyAction}>
+                      <Button
+                        size="sm"
+                        onClick={handleAssignLicence}
+                        disabled={busyAction}
+                      >
                         <Plus className="h-3.5 w-3.5" />
                         Activer
                       </Button>
@@ -343,7 +404,8 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
                       Contrôle d&apos;accès &amp; suppression
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Suspendez temporairement le magasin ou supprimez-le définitivement.
+                      Suspendez temporairement le magasin ou supprimez-le
+                      définitivement.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -407,9 +469,13 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
                           <td className="p-3">{emp.poste}</td>
                           <td className="p-3 whitespace-nowrap">
                             {emp.actif ? (
-                              <span className="text-emerald-500 font-medium">Actif</span>
+                              <span className="text-emerald-500 font-medium">
+                                Actif
+                              </span>
                             ) : (
-                              <span className="text-rose-500 font-medium">Désactivé</span>
+                              <span className="text-rose-500 font-medium">
+                                Désactivé
+                              </span>
                             )}
                           </td>
                         </tr>
@@ -443,15 +509,21 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
                               {formatDateTime(v.date)}
                             </td>
                             <td className="p-3">{v.employe_nom}</td>
-                            <td className="p-3">{v.client_nom ?? 'Comptoir'}</td>
+                            <td className="p-3">
+                              {v.client_nom ?? "Comptoir"}
+                            </td>
                             <td className="p-3 text-right font-medium tabular-nums whitespace-nowrap">
                               {formatFCFA(v.total)}
                             </td>
                             <td className="p-3 whitespace-nowrap">
-                              {v.statut === 'validee' ? (
-                                <span className="text-emerald-500 font-medium">Validée</span>
+                              {v.statut === "validee" ? (
+                                <span className="text-emerald-500 font-medium">
+                                  Validée
+                                </span>
                               ) : (
-                                <span className="text-rose-500 font-medium">Annulée</span>
+                                <span className="text-rose-500 font-medium">
+                                  Annulée
+                                </span>
                               )}
                             </td>
                           </tr>
@@ -464,12 +536,15 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
                 {detail.articles_stock_bas.length > 0 && (
                   <div className="rounded-lg border border-amber-500/25 bg-amber-500/5 p-3">
                     <p className="text-xs font-semibold text-amber-500 mb-1.5">
-                      Articles sous seuil d&apos;alerte ({detail.articles_stock_bas.length})
+                      Articles sous seuil d&apos;alerte (
+                      {detail.articles_stock_bas.length})
                     </p>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-300">
                       {detail.articles_stock_bas.map((a) => (
                         <span key={a.id}>
-                          {a.nom} : <strong className="tabular-nums">{a.quantite}</strong> / {a.seuil_alerte}
+                          {a.nom} :{" "}
+                          <strong className="tabular-nums">{a.quantite}</strong>{" "}
+                          / {a.seuil_alerte}
                         </span>
                       ))}
                     </div>
@@ -503,19 +578,27 @@ export const EditorStoreDetailDialog: React.FC<EditorStoreDetailDialogProps> = (
                             </button>
                           </td>
                           <td className="p-3">
-                            {l.type === 'vie' ? 'À vie' : `${l.duree_mois ?? 0} mois`}
+                            {l.type === "vie"
+                              ? "À vie"
+                              : `${l.duree_mois ?? 0} mois`}
                           </td>
                           <td className="p-3 tabular-nums whitespace-nowrap">
                             {formatDate(l.date_activation)}
                           </td>
                           <td className="p-3 tabular-nums whitespace-nowrap">
-                            {l.type === 'vie' ? 'Illimitée' : formatDate(l.date_expiration)}
+                            {l.type === "vie"
+                              ? "Illimitée"
+                              : formatDate(l.date_expiration)}
                           </td>
                           <td className="p-3 whitespace-nowrap">
                             {l.active ? (
-                              <span className="text-emerald-500 font-medium">Active</span>
+                              <span className="text-emerald-500 font-medium">
+                                Active
+                              </span>
                             ) : (
-                              <span className="text-rose-500 font-medium">Révoquée</span>
+                              <span className="text-rose-500 font-medium">
+                                Révoquée
+                              </span>
                             )}
                           </td>
                         </tr>

@@ -1,4 +1,3 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   api,
   getStoredRefreshToken,
@@ -6,8 +5,15 @@ import {
   refreshStoreAccessToken,
   setStoredRefreshToken,
   setStoredToken,
-} from '@/src/lib/api';
-import type { AuthUser, LicenceStatus, Magasin } from '@/src/lib/types';
+} from "@/src/lib/api";
+import type { AuthUser, LicenceStatus, Magasin } from "@/src/lib/types";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -28,12 +34,14 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [magasin, setMagasin] = useState<Magasin | null>(null);
   const [licence, setLicence] = useState<LicenceStatus | null>(null);
   const [loading, setLoading] = useState<boolean>(
-    Boolean(getStoredToken() || getStoredRefreshToken())
+    Boolean(getStoredToken() || getStoredRefreshToken()),
   );
 
   const logout = useCallback(() => {
@@ -112,7 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLicence(payload.licence);
       setLoading(false);
     },
-    []
+    [],
   );
 
   return (
@@ -135,6 +143,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth doit être utilisé dans AuthProvider');
+  if (!ctx) throw new Error("useAuth doit être utilisé dans AuthProvider");
   return ctx;
 }

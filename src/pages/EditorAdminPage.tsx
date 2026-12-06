@@ -1,5 +1,37 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { BrandLogo } from "@/src/components/BrandLogo";
+import { EditorCreateStoreDialog } from "@/src/components/EditorCreateStoreDialog";
+import { EditorDeleteStoreDialog } from "@/src/components/EditorDeleteStoreDialog";
+import { EditorStoreDetailDialog } from "@/src/components/EditorStoreDetailDialog";
+import { Button } from "@/src/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/src/components/ui/card";
+import { Input } from "@/src/components/ui/input";
+import { NativeSelect } from "@/src/components/ui/select";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/src/components/ui/tabs";
+import {
+  api,
+  ApiError,
+  getStoredEditorRefreshToken,
+  getStoredEditorToken,
+  refreshEditorAccessToken,
+  setStoredEditorRefreshToken,
+  setStoredEditorToken,
+} from "@/src/lib/api";
+import type {
+  EditorMagasinSummary,
+  EditorPlatformResume,
+  LicenceRecord,
+} from "@/src/lib/types";
+import { formatDate, formatFCFA } from "@/src/lib/utils";
 import {
   ArrowLeft,
   Ban,
@@ -14,41 +46,21 @@ import {
   Shield,
   Store,
   Trash2,
-} from 'lucide-react';
-import { toast } from 'sonner';
-import { BrandLogo } from '@/src/components/BrandLogo';
-import { EditorCreateStoreDialog } from '@/src/components/EditorCreateStoreDialog';
-import { EditorDeleteStoreDialog } from '@/src/components/EditorDeleteStoreDialog';
-import { EditorStoreDetailDialog } from '@/src/components/EditorStoreDetailDialog';
-import { Button } from '@/src/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/src/components/ui/card';
-import { Input } from '@/src/components/ui/input';
-import { NativeSelect } from '@/src/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/src/components/ui/tabs';
-import {
-  api,
-  ApiError,
-  getStoredEditorRefreshToken,
-  getStoredEditorToken,
-  refreshEditorAccessToken,
-  setStoredEditorRefreshToken,
-  setStoredEditorToken,
-} from '@/src/lib/api';
-import type {
-  EditorMagasinSummary,
-  EditorPlatformResume,
-  LicenceRecord,
-} from '@/src/lib/types';
-import { formatDate, formatFCFA } from '@/src/lib/utils';
+} from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { toast } from "sonner";
 
-type StoreFilter = 'tous' | 'actifs' | 'expires' | 'suspendus';
-type LicenceFilter = 'toutes' | 'disponibles' | 'activees' | 'revoquees';
+type StoreFilter = "tous" | "actifs" | "expires" | "suspendus";
+type LicenceFilter = "toutes" | "disponibles" | "activees" | "revoquees";
 
 export const EditorAdminPage: React.FC = () => {
-  const [editorToken, setEditorToken] = useState<string | null>(() => getStoredEditorToken());
+  const [editorToken, setEditorToken] = useState<string | null>(() =>
+    getStoredEditorToken(),
+  );
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [envManaged, setEnvManaged] = useState(false);
-  const [passcode, setPasscode] = useState('');
+  const [passcode, setPasscode] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [resume, setResume] = useState<EditorPlatformResume | null>(null);
@@ -56,17 +68,22 @@ export const EditorAdminPage: React.FC = () => {
   const [licences, setLicences] = useState<LicenceRecord[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const [storeSearch, setStoreSearch] = useState('');
-  const [storeFilter, setStoreFilter] = useState<StoreFilter>('tous');
-  const [licenceFilter, setLicenceFilter] = useState<LicenceFilter>('toutes');
+  const [storeSearch, setStoreSearch] = useState("");
+  const [storeFilter, setStoreFilter] = useState<StoreFilter>("tous");
+  const [licenceFilter, setLicenceFilter] = useState<LicenceFilter>("toutes");
 
   const [createStoreOpen, setCreateStoreOpen] = useState(false);
   const [detailMagasinId, setDetailMagasinId] = useState<number | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<EditorMagasinSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EditorMagasinSummary | null>(
+    null,
+  );
 
-  const [newType, setNewType] = useState<'vie' | 'limitee'>('limitee');
+  const [newType, setNewType] = useState<"vie" | "limitee">("limitee");
   const [newDuree, setNewDuree] = useState(12);
-  const [extendTarget, setExtendTarget] = useState<{ id: number; mois: number } | null>(null);
+  const [extendTarget, setExtendTarget] = useState<{
+    id: number;
+    mois: number;
+  } | null>(null);
 
   const loadAll = useCallback(async () => {
     try {
@@ -97,8 +114,11 @@ export const EditorAdminPage: React.FC = () => {
         if (latestTok && latestTok !== activeTok) {
           setEditorToken(latestTok);
         }
-        if (!Array.isArray(magRes?.magasins) || !Array.isArray(licRes?.licences)) {
-          throw new Error('Réponse API éditeur invalide.');
+        if (
+          !Array.isArray(magRes?.magasins) ||
+          !Array.isArray(licRes?.licences)
+        ) {
+          throw new Error("Réponse API éditeur invalide.");
         }
         setResume(magRes.resume ?? null);
         setMagasins(magRes.magasins);
@@ -130,17 +150,19 @@ export const EditorAdminPage: React.FC = () => {
         if (res.refresh_token) setStoredEditorRefreshToken(res.refresh_token);
         setEditorToken(res.token);
         setConfigured(true);
-        toast.success('Code secret éditeur configuré.');
+        toast.success("Code secret éditeur configuré.");
       } else {
         const res = await api.editeurConnexion(passcode);
         setStoredEditorToken(res.token);
         if (res.refresh_token) setStoredEditorRefreshToken(res.refresh_token);
         setEditorToken(res.token);
-        toast.success('Connecté à la console admin principal.');
+        toast.success("Connecté à la console admin principal.");
       }
-      setPasscode('');
+      setPasscode("");
     } catch (err) {
-      setAuthError(err instanceof ApiError ? err.message : 'Authentification refusée.');
+      setAuthError(
+        err instanceof ApiError ? err.message : "Authentification refusée.",
+      );
     }
   };
 
@@ -149,16 +171,18 @@ export const EditorAdminPage: React.FC = () => {
     const q = storeSearch.trim().toLowerCase();
     return list.filter((m) => {
       const lectureSeule = Boolean(m.licence_statut?.lecture_seule);
-      if (storeFilter === 'actifs' && (m.suspendu || lectureSeule)) return false;
-      if (storeFilter === 'suspendus' && !m.suspendu) return false;
-      if (storeFilter === 'expires' && (m.suspendu || !lectureSeule)) return false;
+      if (storeFilter === "actifs" && (m.suspendu || lectureSeule))
+        return false;
+      if (storeFilter === "suspendus" && !m.suspendu) return false;
+      if (storeFilter === "expires" && (m.suspendu || !lectureSeule))
+        return false;
       if (!q) return true;
       return (
-        (m.nom ?? '').toLowerCase().includes(q) ||
-        (m.patron_nom ?? '').toLowerCase().includes(q) ||
-        (m.patron_email ?? '').toLowerCase().includes(q) ||
-        (m.telephone ?? '').toLowerCase().includes(q) ||
-        (m.adresse ?? '').toLowerCase().includes(q)
+        (m.nom ?? "").toLowerCase().includes(q) ||
+        (m.patron_nom ?? "").toLowerCase().includes(q) ||
+        (m.patron_email ?? "").toLowerCase().includes(q) ||
+        (m.telephone ?? "").toLowerCase().includes(q) ||
+        (m.adresse ?? "").toLowerCase().includes(q)
       );
     });
   }, [magasins, storeSearch, storeFilter]);
@@ -166,9 +190,11 @@ export const EditorAdminPage: React.FC = () => {
   const filteredLicences = useMemo(() => {
     const list = Array.isArray(licences) ? licences : [];
     return list.filter((l) => {
-      if (licenceFilter === 'disponibles') return Boolean(l.active) && l.magasin_id === null;
-      if (licenceFilter === 'activees') return Boolean(l.active) && l.magasin_id !== null;
-      if (licenceFilter === 'revoquees') return !l.active;
+      if (licenceFilter === "disponibles")
+        return Boolean(l.active) && l.magasin_id === null;
+      if (licenceFilter === "activees")
+        return Boolean(l.active) && l.magasin_id !== null;
+      if (licenceFilter === "revoquees") return !l.active;
       return true;
     });
   }, [licences, licenceFilter]);
@@ -176,15 +202,19 @@ export const EditorAdminPage: React.FC = () => {
   const handleQuickSuspend = async (mag: EditorMagasinSummary) => {
     if (!editorToken) return;
     try {
-      await api.editeurBasculerSuspensionMagasin(editorToken, mag.id, !mag.suspendu);
+      await api.editeurBasculerSuspensionMagasin(
+        editorToken,
+        mag.id,
+        !mag.suspendu,
+      );
       toast.success(
         !mag.suspendu
           ? `Magasin "${mag.nom}" suspendu.`
-          : `Magasin "${mag.nom}" réactivé.`
+          : `Magasin "${mag.nom}" réactivé.`,
       );
       await loadAll();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Action impossible.');
+      toast.error(err instanceof ApiError ? err.message : "Action impossible.");
     }
   };
 
@@ -193,12 +223,14 @@ export const EditorAdminPage: React.FC = () => {
     try {
       const res = await api.editeurGenererLicence(editorToken, {
         type: newType,
-        duree_mois: newType === 'limitee' ? newDuree : undefined,
+        duree_mois: newType === "limitee" ? newDuree : undefined,
       });
       toast.success(`Clé générée : ${res.licence.cle}`);
       await loadAll();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Erreur de génération.');
+      toast.error(
+        err instanceof ApiError ? err.message : "Erreur de génération.",
+      );
     }
   };
 
@@ -206,10 +238,12 @@ export const EditorAdminPage: React.FC = () => {
     if (!editorToken) return;
     try {
       await api.editeurRevoquerLicence(editorToken, id);
-      toast.success('Licence révoquée.');
+      toast.success("Licence révoquée.");
       await loadAll();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Erreur lors de la révocation.');
+      toast.error(
+        err instanceof ApiError ? err.message : "Erreur lors de la révocation.",
+      );
     }
   };
 
@@ -221,7 +255,11 @@ export const EditorAdminPage: React.FC = () => {
       setExtendTarget(null);
       await loadAll();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Erreur lors de la prolongation.');
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Erreur lors de la prolongation.",
+      );
     }
   };
 
@@ -229,10 +267,12 @@ export const EditorAdminPage: React.FC = () => {
     if (!editorToken) return;
     try {
       await api.editeurSupprimerLicence(editorToken, id);
-      toast.success('Clé supprimée du registre.');
+      toast.success("Clé supprimée du registre.");
       await loadAll();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Suppression impossible.');
+      toast.error(
+        err instanceof ApiError ? err.message : "Suppression impossible.",
+      );
     }
   };
 
@@ -261,7 +301,12 @@ export const EditorAdminPage: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => {
-                void api.editeurDeconnexion(editorToken, getStoredEditorRefreshToken()).catch(() => {});
+                void api
+                  .editeurDeconnexion(
+                    editorToken,
+                    getStoredEditorRefreshToken(),
+                  )
+                  .catch(() => {});
                 setStoredEditorToken(null);
                 setStoredEditorRefreshToken(null);
                 setEditorToken(null);
@@ -289,15 +334,15 @@ export const EditorAdminPage: React.FC = () => {
               </div>
               <CardTitle>
                 {configured === false
-                  ? 'Initialiser le code secret éditeur'
-                  : 'Connexion console éditeur'}
+                  ? "Initialiser le code secret éditeur"
+                  : "Connexion console éditeur"}
               </CardTitle>
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 {configured === false
                   ? "Première ouverture : définissez votre code secret d'administration globale (min. 8 caractères)."
                   : envManaged
-                  ? 'Le code est actuellement défini via le secret EDITOR_ADMIN_PASSCODE (Settings → Secrets).'
-                  : 'Saisissez votre code secret éditeur pour gérer les magasins et les licences.'}
+                    ? "Le code est actuellement défini via le secret EDITOR_ADMIN_PASSCODE (Settings → Secrets)."
+                    : "Saisissez votre code secret éditeur pour gérer les magasins et les licences."}
               </p>
             </CardHeader>
             <CardContent>
@@ -308,7 +353,10 @@ export const EditorAdminPage: React.FC = () => {
                   </div>
                 )}
                 <div className="space-y-1.5">
-                  <label htmlFor="editeur-passcode" className="text-sm font-medium">
+                  <label
+                    htmlFor="editeur-passcode"
+                    className="text-sm font-medium"
+                  >
                     Code secret éditeur
                   </label>
                   <Input
@@ -321,7 +369,9 @@ export const EditorAdminPage: React.FC = () => {
                 </div>
                 <Button type="submit" className="w-full">
                   <KeyRound className="h-4 w-4" />
-                  {configured === false ? 'Enregistrer et ouvrir' : 'Déverrouiller la console'}
+                  {configured === false
+                    ? "Enregistrer et ouvrir"
+                    : "Déverrouiller la console"}
                 </Button>
               </form>
             </CardContent>
@@ -339,8 +389,8 @@ export const EditorAdminPage: React.FC = () => {
                     {resume?.nb_magasins ?? magasins.length}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {resume?.nb_magasins_actifs ?? 0} actifs · {resume?.nb_magasins_suspendus ?? 0}{' '}
-                    suspendus
+                    {resume?.nb_magasins_actifs ?? 0} actifs ·{" "}
+                    {resume?.nb_magasins_suspendus ?? 0} suspendus
                   </p>
                 </CardContent>
               </Card>
@@ -352,7 +402,9 @@ export const EditorAdminPage: React.FC = () => {
                   <p className="mt-2 font-display text-2xl font-bold tabular-nums">
                     {resume?.nb_utilisateurs ?? 0}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">Patrons, gérants &amp; caissiers</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Patrons, gérants &amp; caissiers
+                  </p>
                 </CardContent>
               </Card>
               <Card>
@@ -377,9 +429,11 @@ export const EditorAdminPage: React.FC = () => {
                     {resume?.nb_licences_actives ?? 0}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {(Array.isArray(licences) ? licences : []).filter(
-                      (l) => l.active && l.magasin_id === null
-                    ).length}{' '}
+                    {
+                      (Array.isArray(licences) ? licences : []).filter(
+                        (l) => l.active && l.magasin_id === null,
+                      ).length
+                    }{" "}
                     clés disponibles
                   </p>
                 </CardContent>
@@ -421,9 +475,13 @@ export const EditorAdminPage: React.FC = () => {
                     <NativeSelect
                       aria-label="Filtrer les magasins"
                       value={storeFilter}
-                      onChange={(e) => setStoreFilter(e.target.value as StoreFilter)}
+                      onChange={(e) =>
+                        setStoreFilter(e.target.value as StoreFilter)
+                      }
                     >
-                      <option value="tous">Tous les magasins ({magasins.length})</option>
+                      <option value="tous">
+                        Tous les magasins ({magasins.length})
+                      </option>
                       <option value="actifs">Actifs uniquement</option>
                       <option value="expires">Expirés / Sans licence</option>
                       <option value="suspendus">Suspendus</option>
@@ -447,13 +505,19 @@ export const EditorAdminPage: React.FC = () => {
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                         {loading ? (
                           <tr>
-                            <td colSpan={6} className="p-8 text-center text-slate-500">
+                            <td
+                              colSpan={6}
+                              className="p-8 text-center text-slate-500"
+                            >
                               Chargement des magasins…
                             </td>
                           </tr>
                         ) : filteredMagasins.length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="p-8 text-center text-slate-500">
+                            <td
+                              colSpan={6}
+                              className="p-8 text-center text-slate-500"
+                            >
                               Aucun magasin ne correspond à votre recherche.
                             </td>
                           </tr>
@@ -468,13 +532,17 @@ export const EditorAdminPage: React.FC = () => {
                                 <td className="px-4 py-3">
                                   <p className="font-semibold">{mag.nom}</p>
                                   <p className="text-xs text-slate-500">
-                                    {mag.adresse || 'Adresse non renseignée'}
-                                    {mag.telephone ? ` · ${mag.telephone}` : ''}
+                                    {mag.adresse || "Adresse non renseignée"}
+                                    {mag.telephone ? ` · ${mag.telephone}` : ""}
                                   </p>
                                 </td>
                                 <td className="px-4 py-3">
-                                  <p className="font-medium">{mag.patron_nom}</p>
-                                  <p className="text-xs text-slate-500">{mag.patron_email}</p>
+                                  <p className="font-medium">
+                                    {mag.patron_nom}
+                                  </p>
+                                  <p className="text-xs text-slate-500">
+                                    {mag.patron_email}
+                                  </p>
                                 </td>
                                 <td className="px-4 py-3">
                                   {lic.licence ? (
@@ -483,13 +551,15 @@ export const EditorAdminPage: React.FC = () => {
                                         {lic.licence.cle}
                                       </p>
                                       <p className="text-xs text-slate-500">
-                                        {lic.licence.type === 'vie'
-                                          ? 'À vie'
+                                        {lic.licence.type === "vie"
+                                          ? "À vie"
                                           : `Expire ${formatDate(lic.licence.date_expiration)}`}
                                       </p>
                                     </div>
                                   ) : (
-                                    <span className="text-xs text-slate-400">Aucune licence</span>
+                                    <span className="text-xs text-slate-400">
+                                      Aucune licence
+                                    </span>
                                   )}
                                 </td>
                                 <td className="px-4 py-3 text-right">
@@ -497,19 +567,24 @@ export const EditorAdminPage: React.FC = () => {
                                     {formatFCFA(mag.ca_total)}
                                   </p>
                                   <p className="text-xs text-slate-500 whitespace-nowrap tabular-nums">
-                                    {mag.nb_employes} comptes · {mag.nb_articles} art. ·{' '}
-                                    {mag.nb_ventes} ventes
+                                    {mag.nb_employes} comptes ·{" "}
+                                    {mag.nb_articles} art. · {mag.nb_ventes}{" "}
+                                    ventes
                                   </p>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">
                                   {mag.suspendu ? (
-                                    <span className="text-rose-500 font-medium">Suspendu</span>
+                                    <span className="text-rose-500 font-medium">
+                                      Suspendu
+                                    </span>
                                   ) : lic.lecture_seule ? (
                                     <span className="text-amber-500 font-medium">
                                       Lecture seule
                                     </span>
                                   ) : (
-                                    <span className="text-emerald-500 font-medium">Actif</span>
+                                    <span className="text-emerald-500 font-medium">
+                                      Actif
+                                    </span>
                                   )}
                                 </td>
                                 <td className="px-4 py-3 text-right">
@@ -567,22 +642,30 @@ export const EditorAdminPage: React.FC = () => {
                   </CardHeader>
                   <CardContent className="flex flex-wrap items-end gap-4">
                     <div className="space-y-1.5 w-48">
-                      <label htmlFor="ed-lic-type" className="text-sm font-medium">
+                      <label
+                        htmlFor="ed-lic-type"
+                        className="text-sm font-medium"
+                      >
                         Type de licence
                       </label>
                       <NativeSelect
                         id="ed-lic-type"
                         value={newType}
-                        onChange={(e) => setNewType(e.target.value as 'vie' | 'limitee')}
+                        onChange={(e) =>
+                          setNewType(e.target.value as "vie" | "limitee")
+                        }
                       >
                         <option value="limitee">Durée limitée</option>
                         <option value="vie">Licence à vie</option>
                       </NativeSelect>
                     </div>
 
-                    {newType === 'limitee' && (
+                    {newType === "limitee" && (
                       <div className="space-y-1.5 w-48">
-                        <label htmlFor="ed-lic-duree" className="text-sm font-medium">
+                        <label
+                          htmlFor="ed-lic-duree"
+                          className="text-sm font-medium"
+                        >
                           Durée
                         </label>
                         <NativeSelect
@@ -615,11 +698,19 @@ export const EditorAdminPage: React.FC = () => {
                       <NativeSelect
                         aria-label="Filtrer les licences"
                         value={licenceFilter}
-                        onChange={(e) => setLicenceFilter(e.target.value as LicenceFilter)}
+                        onChange={(e) =>
+                          setLicenceFilter(e.target.value as LicenceFilter)
+                        }
                       >
-                        <option value="toutes">Toutes les clés ({licences.length})</option>
-                        <option value="disponibles">Disponibles (non activées)</option>
-                        <option value="activees">Activées sur un magasin</option>
+                        <option value="toutes">
+                          Toutes les clés ({licences.length})
+                        </option>
+                        <option value="disponibles">
+                          Disponibles (non activées)
+                        </option>
+                        <option value="activees">
+                          Activées sur un magasin
+                        </option>
                         <option value="revoquees">Révoquées</option>
                       </NativeSelect>
                     </div>
@@ -639,19 +730,26 @@ export const EditorAdminPage: React.FC = () => {
                       <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                         {loading ? (
                           <tr>
-                            <td colSpan={6} className="p-6 text-center text-slate-500">
+                            <td
+                              colSpan={6}
+                              className="p-6 text-center text-slate-500"
+                            >
                               Chargement des licences…
                             </td>
                           </tr>
                         ) : filteredLicences.length === 0 ? (
                           <tr>
-                            <td colSpan={6} className="p-6 text-center text-slate-500">
+                            <td
+                              colSpan={6}
+                              className="p-6 text-center text-slate-500"
+                            >
                               Aucune clé dans cette catégorie.
                             </td>
                           </tr>
                         ) : (
                           filteredLicences.map((lic) => {
-                            const canDelete = !lic.active || lic.magasin_id === null;
+                            const canDelete =
+                              !lic.active || lic.magasin_id === null;
                             return (
                               <tr
                                 key={lic.id}
@@ -668,23 +766,27 @@ export const EditorAdminPage: React.FC = () => {
                                   </button>
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">
-                                  {lic.type === 'vie'
-                                    ? 'À vie'
+                                  {lic.type === "vie"
+                                    ? "À vie"
                                     : `Limitée (${lic.duree_mois ?? 0} mois)`}
                                 </td>
                                 <td className="px-4 py-3">
                                   {lic.magasin_nom ? (
-                                    <span className="font-medium">{lic.magasin_nom}</span>
+                                    <span className="font-medium">
+                                      {lic.magasin_nom}
+                                    </span>
                                   ) : (
-                                    <span className="text-slate-400">Non activée</span>
+                                    <span className="text-slate-400">
+                                      Non activée
+                                    </span>
                                   )}
                                 </td>
                                 <td className="px-4 py-3 tabular-nums whitespace-nowrap">
-                                  {lic.type === 'vie'
-                                    ? 'Illimitée'
+                                  {lic.type === "vie"
+                                    ? "Illimitée"
                                     : lic.date_expiration
-                                    ? formatDate(lic.date_expiration)
-                                    : 'À activation'}
+                                      ? formatDate(lic.date_expiration)
+                                      : "À activation"}
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">
                                   {lic.active ? (
@@ -699,7 +801,7 @@ export const EditorAdminPage: React.FC = () => {
                                 </td>
                                 <td className="px-4 py-3 text-right">
                                   <div className="inline-flex items-center gap-2">
-                                    {lic.type === 'limitee' &&
+                                    {lic.type === "limitee" &&
                                       (extendTarget?.id === lic.id ? (
                                         <div className="inline-flex items-center gap-1.5">
                                           <Input
@@ -718,7 +820,10 @@ export const EditorAdminPage: React.FC = () => {
                                           <Button
                                             size="sm"
                                             onClick={() =>
-                                              handleExtend(lic.id, extendTarget.mois)
+                                              handleExtend(
+                                                lic.id,
+                                                extendTarget.mois,
+                                              )
                                             }
                                           >
                                             OK
@@ -726,7 +831,9 @@ export const EditorAdminPage: React.FC = () => {
                                           <Button
                                             size="sm"
                                             variant="ghost"
-                                            onClick={() => setExtendTarget(null)}
+                                            onClick={() =>
+                                              setExtendTarget(null)
+                                            }
                                           >
                                             Annuler
                                           </Button>
@@ -736,7 +843,10 @@ export const EditorAdminPage: React.FC = () => {
                                           size="sm"
                                           variant="outline"
                                           onClick={() =>
-                                            setExtendTarget({ id: lic.id, mois: 3 })
+                                            setExtendTarget({
+                                              id: lic.id,
+                                              mois: 3,
+                                            })
                                           }
                                         >
                                           <CalendarPlus className="h-3.5 w-3.5" />
@@ -758,7 +868,9 @@ export const EditorAdminPage: React.FC = () => {
                                         size="sm"
                                         variant="outline"
                                         aria-label={`Supprimer la clé ${lic.cle}`}
-                                        onClick={() => handleDeleteLicence(lic.id)}
+                                        onClick={() =>
+                                          handleDeleteLicence(lic.id)
+                                        }
                                       >
                                         <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                                       </Button>
